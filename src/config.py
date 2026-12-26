@@ -24,6 +24,9 @@ def validate_doctors(doctors: list) -> None:
 
         doctor_ids.add(doctor["id"])
 
+
+
+
 def validate_shifts(shifts: dict) -> None:
     if not isinstance(shifts, dict):
         raise ValueError("Shifts must be an object.")
@@ -43,6 +46,8 @@ def validate_shifts(shifts: dict) -> None:
 def validate_date(start_date: str) -> None:
     try:
         date.fromisoformat(start_date)
+
+
 
     except(ValueError, TypeError):
         raise ValueError("Start date must be a valid date in YYYY-MM-DD format")
@@ -74,6 +79,8 @@ def load_config(file_path: Path) -> Optional[dict]:
     return None
 
 
+
+
 def validate_config(config: dict) -> None:
     required_keys = ["hospital_name", "start_date", "days", "doctors", "shifts"]
 
@@ -81,8 +88,9 @@ def validate_config(config: dict) -> None:
         if key not in config:
             raise ValueError(f"Required key {key} is missing")
 
-    if not isinstance(config["days"], int) or config["days"] <= 0:
-        raise ValueError(f"Days must be an integer greater than 0")
+    if type(config["days"]) is not int or config["days"] <= 0:
+        raise ValueError("Days must be an integer greater than 0.")
+
 
     if not isinstance(config["doctors"], list) or not config["doctors"]:
         raise ValueError(f"Doctors must be a non-empty list.")
@@ -95,17 +103,5 @@ def validate_config(config: dict) -> None:
     validate_doctors(config["doctors"])
     validate_shifts(config["shifts"])
     validate_date(config["start_date"])
-
-
-if __name__ == "__main__":
-    path = Path(__file__).parent.parent / "config" / "hospital.json"
-    hospital_config = load_config(path)
-
-    if hospital_config is not None:
-        try:
-            validate_config(hospital_config)
-            print("Configuration loaded successfully.")
-        except ValueError as error:
-            print(f"Configuration error: {error}")
 
 

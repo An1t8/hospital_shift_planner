@@ -1,0 +1,35 @@
+from datetime import date, timedelta
+from models import Doctor, Shift
+
+
+def create_doctors(doctors_data: list) -> list:
+    doctors = []
+
+    for doctor_data in doctors_data:
+        doctor = Doctor(
+            doctor_data["id"],
+            doctor_data["name"]
+        )
+        doctors.append(doctor)
+    return doctors
+
+
+
+def generate_shifts(config: dict) -> list:
+    shifts = []
+    start_date = date.fromisoformat(config["start_date"])
+
+    for day_offset in range(config["days"]):
+        current_date = start_date + timedelta(days=day_offset)
+
+        for shift_type in ["day", "night"]:
+            required_doctors = config["shifts"][shift_type]
+
+            if required_doctors > 0:
+                shift = Shift(current_date, shift_type, required_doctors)
+                shifts.append(shift)
+
+    return shifts
+
+
+
