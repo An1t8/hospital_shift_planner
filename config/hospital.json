@@ -1,0 +1,19 @@
+{
+    "hospital_name": "VancouverStorm Hospital",
+    "start_date": "2027-01-04",
+    "days": 2,
+    "doctors": [
+        {
+            "id": 1,
+            "name": "Georgia Greene"
+        },
+        {
+            "id": 2,
+            "name": "Hazel Hartley"
+        }
+    ],
+    "shifts": {
+        "day": 1,
+        "night": 1
+    }
+}
