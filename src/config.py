@@ -1,6 +1,53 @@
 import json
 from pathlib import Path
 from typing import Optional
+from datetime import date
+
+def validate_doctors(doctors: list) -> None:
+    doctor_ids = set()
+
+    for doctor in doctors:
+        if not isinstance(doctor, dict):
+            raise ValueError("Each doctor must be an object.")
+
+        if "id" not in doctor or "name" not in doctor:
+            raise ValueError("Each doctor must have an ID and a name.")
+
+        if type(doctor["id"]) is not int or doctor["id"] <= 0:
+            raise ValueError("Doctor ID must be a positive integer.")
+
+        if doctor["id"] in doctor_ids:
+            raise ValueError(f"Duplicate doctor ID: {doctor['id']}")
+
+        if not isinstance(doctor["name"], str) or not doctor["name"].strip():
+            raise ValueError("Doctor name must be a non-empty string.")
+
+        doctor_ids.add(doctor["id"])
+
+def validate_shifts(shifts: dict) -> None:
+    if not isinstance(shifts, dict):
+        raise ValueError("Shifts must be an object.")
+
+    for shift_type in ["day", "night"]:
+        if shift_type not in shifts:
+            raise ValueError(f"Missing shift type: {shift_type}")
+
+        count = shifts[shift_type]
+
+        if type(count) is not int or count < 0:
+            raise ValueError(
+                f"Doctor count for {shift_type} shift must be a non-negative integer."
+            )
+
+
+def validate_date(start_date: str) -> None:
+    try:
+        date.fromisoformat(start_date)
+
+    except(ValueError, TypeError):
+        raise ValueError("Start date must be a valid date in YYYY-MM-DD format")
+
+
 
 
 def load_config(file_path: Path) -> Optional[dict]:
@@ -39,6 +86,15 @@ def validate_config(config: dict) -> None:
 
     if not isinstance(config["doctors"], list) or not config["doctors"]:
         raise ValueError(f"Doctors must be a non-empty list.")
+
+    if not isinstance(config["hospital_name"], str) or not config["hospital_name"].strip():
+        raise ValueError("Hospital name must be a non-empty string.")
+
+
+
+    validate_doctors(config["doctors"])
+    validate_shifts(config["shifts"])
+    validate_date(config["start_date"])
 
 
 if __name__ == "__main__":
