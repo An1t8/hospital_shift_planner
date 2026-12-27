@@ -1,5 +1,5 @@
 from rules import can_work
-
+from itertools import combinations
 
 def get_available_doctors(doctors, shift, schedule):
     available_doctors = []
@@ -7,6 +7,8 @@ def get_available_doctors(doctors, shift, schedule):
         if can_work(doctor, shift, schedule):
             available_doctors.append(doctor)
     return available_doctors
+
+
 
 def generate_schedule(doctors, shifts, schedule, results):
     if len(schedule) == len(shifts):
@@ -16,11 +18,16 @@ def generate_schedule(doctors, shifts, schedule, results):
     current_shift = shifts[len(schedule)]
 
     available_doctors = get_available_doctors(doctors, current_shift, schedule)
+    doctor_groups = get_available_combinations(available_doctors, current_shift)
 
-    for doctor in available_doctors:
-        schedule.append((current_shift, doctor))
+    for group in doctor_groups:
+        schedule.append((current_shift, group))
         generate_schedule(doctors, shifts, schedule, results)
-
         schedule.pop()
 
+
+
+def get_available_combinations(available_doctors, shift):
+    count = shift.required_doctors
+    return combinations(available_doctors, count)
 

@@ -13,7 +13,7 @@
         }
     ],
     "shifts": {
-        "day": 1,
-        "night": 1
+        "day":2,
+        "night": 2
     }
 }
