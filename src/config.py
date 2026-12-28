@@ -174,6 +174,10 @@ def validate_mode(config: dict) -> None:
 
 def validate_config(config: dict) -> None:
     required_keys = ["hospital_name", "start_date", "days", "doctors", "shifts"]
+    processes = config.get("processes", 2)
+
+    if type(processes) is not int or processes <= 0:
+        raise ValueError("Number of processes must be a positive integer.")
 
     for key in required_keys:
         if key not in config:
@@ -200,6 +204,8 @@ def validate_config(config: dict) -> None:
                 raise ValueError("Invalid shift type in required qualifications.")
 
             validate_qualifications(requirements[shift_type])
+
+
 
 
     validate_doctors(config["doctors"])

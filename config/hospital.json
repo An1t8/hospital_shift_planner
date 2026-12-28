@@ -1,10 +1,11 @@
 {
     "hospital_name": "VancouverStorm Hospital",
     "start_date": "2026-12-26",
-    "days": 1,
+    "days": 10,
     "mode": "TIMEOUT",
     "limit": 5,
-    "timeout": 10,
+    "timeout": 1,
+    "processes": 4,
     "doctors": [
         {
             "id": 1,

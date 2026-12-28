@@ -32,14 +32,19 @@ def should_stop(results, config, start_time):
     return False
 
 
-def generate_schedule(doctors, shifts, schedule, results, config, start_time):
+def generate_schedule(doctors, shifts, schedule, results,
+                      config, start_time, lock):
 
     if should_stop(results, config, start_time):
         return
 
     if len(schedule) == len(shifts):
         if has_min_shifts(doctors, schedule):
-            results.append(schedule.copy())
+
+            with lock:
+                if not should_stop(results, config, start_time):
+                    results.append(schedule.copy())
+
         return
 
     current_shift = shifts[len(schedule)]
@@ -66,11 +71,11 @@ def generate_schedule(doctors, shifts, schedule, results, config, start_time):
         schedule.append((current_shift, group))
 
         generate_schedule(
-            doctors, shifts, schedule, results, config, start_time
+            doctors, shifts, schedule, results,
+            config, start_time, lock
         )
 
         schedule.pop()
-
 
 
 def get_available_combinations(available_doctors, shift):
