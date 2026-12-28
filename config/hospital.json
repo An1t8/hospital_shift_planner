@@ -5,16 +5,23 @@
     "doctors": [
         {
             "id": 1,
-            "name": "Georgia Greene"
+            "name": "Georgia Greene",
+            "unavailable_dates": ["2026-12-26"]
         },
         {
             "id": 2,
-            "name": "Hazel Hartley"
+            "name": "Hazel Hartley",
+            "unavailable_weekdays": [0, 2]
         },
         {
             "id": 3,
-            "name": "Grant Cross"
-        }
+            "name": "Grant Cross",
+            "allowed_shifts": ["night"]
+        },
+        {
+        "id": 4,
+        "name": "Kennedy Kay"
+    }
     ],
     "shifts": {
         "day":2,

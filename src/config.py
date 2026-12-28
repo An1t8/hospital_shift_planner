@@ -22,10 +22,30 @@ def validate_doctors(doctors: list) -> None:
         if not isinstance(doctor["name"], str) or not doctor["name"].strip():
             raise ValueError("Doctor name must be a non-empty string.")
 
+        if "unavailable_dates" in doctor:
+            if not isinstance(doctor["unavailable_dates"], list):
+                raise ValueError("Unavailable dates must be a list.")
+
+            for unavailable_date in doctor["unavailable_dates"]:
+                validate_date(unavailable_date)
+
+        if "unavailable_weekdays" in doctor:
+            if not isinstance(doctor["unavailable_weekdays"], list):
+                raise ValueError("Unavailable weekdays must be a list.")
+
+            for weekday in doctor["unavailable_weekdays"]:
+                if type(weekday) is not int or weekday < 0 or weekday > 6:
+                    raise ValueError("Weekday must be an integer from 0 to 6.")
+
+        if "allowed_shifts" in doctor:
+            if not isinstance(doctor["allowed_shifts"], list):
+                raise ValueError("Allowed shifts must be a list.")
+
+            for shift in doctor["allowed_shifts"]:
+                if shift not in ["day", "night"]:
+                    raise ValueError("Allowed shifts must be either 'day' or 'night'.")
+
         doctor_ids.add(doctor["id"])
-
-
-
 
 def validate_shifts(shifts: dict) -> None:
     if not isinstance(shifts, dict):
@@ -46,9 +66,6 @@ def validate_shifts(shifts: dict) -> None:
 def validate_date(start_date: str) -> None:
     try:
         date.fromisoformat(start_date)
-
-
-
     except(ValueError, TypeError):
         raise ValueError("Start date must be a valid date in YYYY-MM-DD format")
 
@@ -79,8 +96,6 @@ def load_config(file_path: Path) -> Optional[dict]:
     return None
 
 
-
-
 def validate_config(config: dict) -> None:
     required_keys = ["hospital_name", "start_date", "days", "doctors", "shifts"]
 
@@ -97,8 +112,6 @@ def validate_config(config: dict) -> None:
 
     if not isinstance(config["hospital_name"], str) or not config["hospital_name"].strip():
         raise ValueError("Hospital name must be a non-empty string.")
-
-
 
     validate_doctors(config["doctors"])
     validate_shifts(config["shifts"])

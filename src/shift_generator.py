@@ -8,7 +8,10 @@ def create_doctors(doctors_data: list) -> list:
     for doctor_data in doctors_data:
         doctor = Doctor(
             doctor_data["id"],
-            doctor_data["name"]
+            doctor_data["name"],
+            doctor_data.get("unavailable_dates"),
+            doctor_data.get("unavailable_weekdays"),
+            doctor_data.get("allowed_shifts"),
         )
         doctors.append(doctor)
     return doctors
