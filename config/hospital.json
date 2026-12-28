@@ -10,10 +10,14 @@
         {
             "id": 2,
             "name": "Hazel Hartley"
+        },
+        {
+            "id": 3,
+            "name": "Grant Cross"
         }
     ],
     "shifts": {
         "day":2,
-        "night": 2
+        "night": 1
     }
 }
