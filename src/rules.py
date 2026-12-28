@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 
 def count_shifts(doctor, schedule):
     count =0
@@ -8,6 +10,34 @@ def count_shifts(doctor, schedule):
                 count += 1
 
     return count
+
+
+def worked_previous_night(doctor, shift, schedule):
+    for assigned_shift, assigned_group in schedule:
+        if shift.day - assigned_shift.day == timedelta(days=1):
+            if assigned_shift.shift_type == "night":
+                for assigned_doctor in assigned_group:
+                    if assigned_doctor.doctor_id == doctor.doctor_id:
+                        return True
+
+    return False
+
+def count_consecutive_days(doctor, shift, schedule):
+    worked_days = set()
+
+
+    for assigned_shift, assigned_group in schedule:
+        for assigned_doctor in assigned_group:
+            if assigned_doctor.doctor_id == doctor.doctor_id:
+                worked_days.add(assigned_shift.day)
+
+    count =0
+
+    while shift.day - timedelta(days= count+1) in worked_days:
+        count += 1
+
+    return count
+
 
 def can_work(doctor, shift, schedule):
 
@@ -24,6 +54,18 @@ def can_work(doctor, shift, schedule):
         if count_shifts(doctor, schedule) >= doctor.max_shifts:
             return False
 
+    if doctor.rest_after_night or not doctor.consecutive_nights_allowed:
+        if worked_previous_night(doctor, shift, schedule):
+
+            if doctor.rest_after_night and shift.shift_type == "day":
+                return False
+
+            if not doctor.consecutive_nights_allowed and shift.shift_type == "night":
+                return False
+
+    if doctor.max_consecutive_days is not None:
+        if count_consecutive_days(doctor, shift, schedule) >= doctor.max_consecutive_days:
+            return False
 
     for assigned_shift, assigned_group in schedule:
         if assigned_shift.day == shift.day:

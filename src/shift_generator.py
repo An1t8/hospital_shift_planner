@@ -13,9 +13,13 @@ def create_doctors(doctors_data: list) -> list:
             doctor_data.get("unavailable_weekdays"),
             doctor_data.get("allowed_shifts"),
             doctor_data.get("max_shifts"),
-            doctor_data.get("min_shifts", 0)
+            doctor_data.get("min_shifts", 0),
+            doctor_data.get("rest_after_night", False),
+            doctor_data.get("consecutive_nights_allowed", True),
+            doctor_data.get("max_consecutive_days")
         )
         doctors.append(doctor)
+
     return doctors
 
 

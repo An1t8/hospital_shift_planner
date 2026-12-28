@@ -57,6 +57,20 @@ def validate_doctors(doctors: list) -> None:
             if doctor["min_shifts"] > doctor["max_shifts"]:
                 raise ValueError("Minimum shifts cannot exceed maximum shifts.")
 
+
+        if "rest_after_night" in doctor:
+            if not isinstance(doctor["rest_after_night"], bool):
+                raise ValueError("Rest after night must be a boolean.")
+
+        if "consecutive_nights_allowed" in doctor:
+            if not isinstance(doctor["consecutive_nights_allowed"], bool):
+                raise ValueError("Consecutive nights allowed must be a boolean.")
+
+        if "max_consecutive_days" in doctor:
+            if type(doctor["max_consecutive_days"]) is not int or doctor["max_consecutive_days"] <= 0:
+                raise ValueError("Maximum consecutive days must be a positive integer.")
+
+
         doctor_ids.add(doctor["id"])
 
 
