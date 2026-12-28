@@ -3,26 +3,29 @@
     "start_date": "2026-12-26",
     "days": 2,
     "doctors": [
-        {
-            "id": 1,
-            "name": "Georgia Greene",
-            "unavailable_dates": ["2026-12-26"]
-        },
-        {
-            "id": 2,
-            "name": "Hazel Hartley",
-            "unavailable_weekdays": [0, 2]
-        },
-        {
-            "id": 3,
-            "name": "Grant Cross",
-            "allowed_shifts": ["night"]
-        },
-        {
+    {
+        "id": 1,
+        "name": "Georgia Greene",
+        "unavailable_dates": ["2026-12-26"],
+        "min_shifts": 1
+    },
+    {
+        "id": 2,
+        "name": "Hazel Hartley",
+        "unavailable_weekdays": [0, 2],
+        "max_shifts": 2
+    },
+    {
+        "id": 3,
+        "name": "Grant Cross",
+        "allowed_shifts": ["night"],
+        "max_shifts": 1
+    },
+    {
         "id": 4,
         "name": "Kennedy Kay"
     }
-    ],
+],
     "shifts": {
         "day":2,
         "night": 1

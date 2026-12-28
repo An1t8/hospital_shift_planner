@@ -2,9 +2,12 @@ from datetime import date
 
 
 class Doctor:
-    def __init__(self, doctor_id: int, name: str, unavailable_dates=None, unavailable_weekdays=None, allowed_shifts=None):
+    def __init__(self, doctor_id: int, name: str, unavailable_dates=None, unavailable_weekdays=None, allowed_shifts=None, max_shifts=None, min_shifts=0):
         self.doctor_id = doctor_id
         self.name = name
+        self.max_shifts = max_shifts
+        self.min_shifts = min_shifts
+
 
         if unavailable_dates is not None:
             self.unavailable_dates = unavailable_dates

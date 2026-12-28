@@ -1,5 +1,5 @@
-from rules import can_work
 from itertools import combinations
+from rules import can_work, has_min_shifts
 
 def get_available_doctors(doctors, shift, schedule):
     available_doctors = []
@@ -12,7 +12,8 @@ def get_available_doctors(doctors, shift, schedule):
 
 def generate_schedule(doctors, shifts, schedule, results):
     if len(schedule) == len(shifts):
-        results.append(schedule.copy())
+        if has_min_shifts(doctors, schedule):
+            results.append(schedule.copy())
         return
 
     current_shift = shifts[len(schedule)]

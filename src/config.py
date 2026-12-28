@@ -45,7 +45,20 @@ def validate_doctors(doctors: list) -> None:
                 if shift not in ["day", "night"]:
                     raise ValueError("Allowed shifts must be either 'day' or 'night'.")
 
+        if "min_shifts" in doctor:
+            if type(doctor["min_shifts"]) is not int or doctor["min_shifts"] < 0:
+                raise ValueError("Minimum shifts must be a non-negative integer.")
+
+        if "max_shifts" in doctor:
+            if type(doctor["max_shifts"]) is not int or doctor["max_shifts"] < 0:
+                raise ValueError("Maximum shifts must be a non-negative integer.")
+
+        if "min_shifts" in doctor and "max_shifts" in doctor:
+            if doctor["min_shifts"] > doctor["max_shifts"]:
+                raise ValueError("Minimum shifts cannot exceed maximum shifts.")
+
         doctor_ids.add(doctor["id"])
+
 
 def validate_shifts(shifts: dict) -> None:
     if not isinstance(shifts, dict):
@@ -68,7 +81,6 @@ def validate_date(start_date: str) -> None:
         date.fromisoformat(start_date)
     except(ValueError, TypeError):
         raise ValueError("Start date must be a valid date in YYYY-MM-DD format")
-
 
 
 
