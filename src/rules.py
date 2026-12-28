@@ -82,3 +82,41 @@ def has_min_shifts(doctors, schedule):
             return False
 
     return True
+
+def has_valid_relationships(group):
+    group_ids = []
+
+    for doctor in group:
+        group_ids.append(doctor.doctor_id)
+
+    for doctor in group:
+        for forbidden_id in doctor.cannot_work_with:
+            if forbidden_id in group_ids:
+                return False
+
+        if doctor.must_work_with:
+            found = False
+
+            for required_id in doctor.must_work_with:
+                if required_id in group_ids:
+                    found = True
+                    break
+
+            if not found:
+                return False
+
+    return True
+
+def has_required_qualifications(group, shift):
+    for qualification in shift.required_qualifications:
+        found = False
+
+        for doctor in group:
+            if qualification in doctor.qualifications:
+                found = True
+                break
+
+        if not found:
+            return False
+
+    return True

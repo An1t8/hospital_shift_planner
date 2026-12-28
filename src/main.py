@@ -2,6 +2,7 @@ from pathlib import Path
 from config import load_config, validate_config
 from shift_generator import create_doctors, generate_shifts
 from scheduler import generate_schedule
+import time
 
 def main():
     path = Path(__file__).parent.parent / "config" / "hospital.json"
@@ -19,7 +20,16 @@ def main():
         schedule = []
         results = []
 
-        generate_schedule(doctors, shifts, schedule, results)
+        start_time = time.monotonic()
+
+        generate_schedule(
+            doctors, shifts, schedule, results, config, start_time
+        )
+
+        elapsed_time = time.monotonic() - start_time
+
+        print(f"Mode: {config.get('mode', 'ALL')}")
+        print(f"Calculation time: {elapsed_time:.4f} seconds")
 
         print(f"Total schedules found: {len(results)}")
 

@@ -16,7 +16,10 @@ def create_doctors(doctors_data: list) -> list:
             doctor_data.get("min_shifts", 0),
             doctor_data.get("rest_after_night", False),
             doctor_data.get("consecutive_nights_allowed", True),
-            doctor_data.get("max_consecutive_days")
+            doctor_data.get("max_consecutive_days"),
+            doctor_data.get("qualifications"),
+            doctor_data.get("must_work_with"),
+            doctor_data.get("cannot_work_with")
         )
         doctors.append(doctor)
 
@@ -27,15 +30,22 @@ def create_doctors(doctors_data: list) -> list:
 def generate_shifts(config: dict) -> list:
     shifts = []
     start_date = date.fromisoformat(config["start_date"])
+    requirements = config.get("required_qualifications", {})
 
     for day_offset in range(config["days"]):
         current_date = start_date + timedelta(days=day_offset)
 
         for shift_type in ["day", "night"]:
             required_doctors = config["shifts"][shift_type]
+            qualifications = requirements.get(shift_type, [])
 
             if required_doctors > 0:
-                shift = Shift(current_date, shift_type, required_doctors)
+                shift = Shift(
+                    current_date,
+                    shift_type,
+                    required_doctors,
+                    qualifications
+                )
                 shifts.append(shift)
 
     return shifts

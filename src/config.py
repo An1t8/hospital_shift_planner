@@ -3,6 +3,15 @@ from pathlib import Path
 from typing import Optional
 from datetime import date
 
+def validate_qualifications(qualifications):
+    if not isinstance(qualifications, list):
+        raise ValueError("Qualifications must be a list.")
+
+    for qualification in qualifications:
+        if not isinstance(qualification, str) or not qualification.strip():
+            raise ValueError("Qualification must be a non-empty string.")
+
+
 def validate_doctors(doctors: list) -> None:
     doctor_ids = set()
 
@@ -71,6 +80,27 @@ def validate_doctors(doctors: list) -> None:
                 raise ValueError("Maximum consecutive days must be a positive integer.")
 
 
+        if "qualifications" in doctor:
+            validate_qualifications(doctor["qualifications"])
+
+        for key in ["must_work_with", "cannot_work_with"]:
+            if key in doctor:
+                if not isinstance(doctor[key], list):
+                    raise ValueError(f"{key} must be a list.")
+
+                for doctor_id in doctor[key]:
+                    if type(doctor_id) is not int or doctor_id <= 0:
+                        raise ValueError("Related doctor ID must be a positive integer.")
+
+                    if doctor_id == doctor["id"]:
+                        raise ValueError("A doctor cannot reference themselves.")
+
+    for doctor in doctors:
+        for key in ["must_work_with", "cannot_work_with"]:
+            for doctor_id in doctor.get(key, []):
+                if doctor_id not in doctor_ids:
+                    raise ValueError(f"Unknown doctor ID: {doctor_id}")
+
         doctor_ids.add(doctor["id"])
 
 
@@ -119,7 +149,27 @@ def load_config(file_path: Path) -> Optional[dict]:
     except OSError as errorOS:
         print(f"Error reading configuration file: {errorOS}")
 
+
     return None
+
+
+def validate_mode(config: dict) -> None:
+    mode = config.get("mode", "ALL")
+
+    if mode not in ["ALL", "LIMIT", "TIMEOUT"]:
+        raise ValueError("Invalid calculation mode.")
+
+    if mode == "LIMIT" or "limit" in config:
+        limit = config.get("limit", 0)
+
+        if type(limit) is not int or limit <= 0:
+            raise ValueError("Limit must be a positive integer.")
+
+    if mode == "TIMEOUT" or "timeout" in config:
+        timeout = config.get("timeout", 0)
+
+        if type(timeout) is not int or timeout <= 0:
+            raise ValueError("Timeout must be a positive integer.")
 
 
 def validate_config(config: dict) -> None:
@@ -139,8 +189,23 @@ def validate_config(config: dict) -> None:
     if not isinstance(config["hospital_name"], str) or not config["hospital_name"].strip():
         raise ValueError("Hospital name must be a non-empty string.")
 
+    if "required_qualifications" in config:
+        requirements = config["required_qualifications"]
+
+        if not isinstance(requirements, dict):
+            raise ValueError("Required qualifications must be an object.")
+
+        for shift_type in requirements:
+            if shift_type not in ["day", "night"]:
+                raise ValueError("Invalid shift type in required qualifications.")
+
+            validate_qualifications(requirements[shift_type])
+
+
     validate_doctors(config["doctors"])
     validate_shifts(config["shifts"])
     validate_date(config["start_date"])
+
+    validate_mode(config)
 
 
