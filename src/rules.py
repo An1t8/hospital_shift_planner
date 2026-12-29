@@ -55,6 +55,9 @@ def count_consecutive_days(doctor, shift, schedule):
 
 def can_work(doctor, shift, schedule):
 
+    if doctor.doctor_id in shift.blocked_ids:
+        return False
+
     if shift.day.isoformat() in doctor.unavailable_dates:
         return False
 
@@ -88,8 +91,11 @@ def can_work(doctor, shift, schedule):
             return False
 
     for assigned_shift, assigned_group in schedule:
+
         if assigned_shift.day == shift.day:
+
             for assigned_doctor in assigned_group:
+
                 if assigned_doctor.doctor_id == doctor.doctor_id:
                     return False
 

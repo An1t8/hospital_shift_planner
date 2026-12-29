@@ -122,9 +122,12 @@ def validate_shifts(shifts: dict) -> None:
 
 def validate_date(start_date: str) -> None:
     try:
-        date.fromisoformat(start_date)
-    except(ValueError, TypeError):
-        raise ValueError("Start date must be a valid date in YYYY-MM-DD format")
+        parsed_date = date.fromisoformat(start_date)
+        if parsed_date.isoformat() != start_date:
+            raise ValueError
+
+    except (ValueError, TypeError):
+        raise ValueError("Date must be valid and in YYYY-MM-DD format.")
 
 
 
@@ -206,6 +209,7 @@ def validate_config(config: dict) -> None:
             raise ValueError("Required qualifications must be an object.")
 
         for shift_type in requirements:
+
             if shift_type not in ["day", "night"]:
                 raise ValueError("Invalid shift type in required qualifications.")
 
@@ -216,6 +220,7 @@ def validate_config(config: dict) -> None:
     validate_shifts(config["shifts"])
     validate_date(config["start_date"])
     validate_mode(config)
+    validate_calendar(config)
 
 
 def validate_weekly_limits(doctors):
@@ -242,3 +247,56 @@ def validate_weekly_limits(doctors):
                 raise ValueError(
                     "Minimum weekly shifts cannot exceed maximum weekly shifts."
                 )
+
+
+def validate_override(values):
+    if not isinstance(values, dict):
+        raise ValueError("Configuration values must be a dictionary.")
+
+    for key, count in values.items():
+        if key not in ["day", "night"]:
+            raise ValueError(f"Unknown shift type: {key}.")
+
+        if type(count) is not int or count < 0:
+            raise ValueError("Shift count must be a non-negative integer.")
+
+
+def validate_calendar(config):
+    validate_override(config.get("weekend_shifts", {}))
+
+    overrides = config.get("shift_overrides", {})
+
+    if not isinstance(overrides, dict):
+        raise ValueError("Configuration values must be a dictionary.")
+
+    for day, values in overrides.items():
+        validate_date(day)
+        validate_override(values)
+
+    for doctor in config["doctors"]:
+        periods = doctor.get("availability_periods", [])
+
+        if not isinstance(periods, list):
+            raise ValueError("Availability periods must be a list.")
+
+        for period in periods:
+            if not isinstance(period, dict):
+                raise ValueError("Each availability period must be an object.")
+
+            start = period.get("start")
+            end = period.get("end")
+
+            validate_date(start)
+            validate_date(end)
+
+            if start > end:
+                raise ValueError("Period start must not be after end.")
+
+            allowed = period.get("allowed_shifts")
+
+            if not isinstance(allowed, list):
+                raise ValueError("Period allowed_shifts must be a list.")
+
+            for kind in allowed:
+                if kind not in ["day", "night"]:
+                    raise ValueError("Invalid shift type in period.")

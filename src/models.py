@@ -60,7 +60,7 @@ class Doctor:
 
 class Shift:
     def __init__(self, day: date, shift_type: str, required_doctors: int,
-                 required_qualifications=None):
+                 required_qualifications=None, blocked_ids=None):
 
         self.day = day
         self.shift_type = shift_type
@@ -70,3 +70,12 @@ class Shift:
             self.required_qualifications = required_qualifications
         else:
             self.required_qualifications = []
+
+        if blocked_ids is not None:
+            self.blocked_ids = blocked_ids
+        else:
+            self.blocked_ids = set()
+
+
+
+

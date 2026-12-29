@@ -29,29 +29,47 @@ def create_doctors(doctors_data: list) -> list:
     return doctors
 
 
-
 def generate_shifts(config: dict) -> list:
     shifts = []
-    start_date = date.fromisoformat(config["start_date"])
+    start = date.fromisoformat(config["start_date"])
     requirements = config.get("required_qualifications", {})
+    overrides = config.get("shift_overrides", {})
 
-    for day_offset in range(config["days"]):
-        current_date = start_date + timedelta(days=day_offset)
+    for offset in range(config["days"]):
 
-        for shift_type in ["day", "night"]:
-            required_doctors = config["shifts"][shift_type]
-            qualifications = requirements.get(shift_type, [])
+        day = start + timedelta(days=offset)
+        key = day.isoformat()
+        counts = config["shifts"].copy()
 
-            if required_doctors > 0:
-                shift = Shift(
-                    current_date,
-                    shift_type,
-                    required_doctors,
-                    qualifications
-                )
-                shifts.append(shift)
+        if day.weekday() >= 5:
+            counts.update(config.get("weekend_shifts", {}))
+
+        counts.update(overrides.get(key, {}))
+
+        for kind in ["day", "night"]:
+            if counts[kind] == 0:
+                continue
+
+            blocked = get_blocked_ids(config["doctors"], key, kind)
+            shift = Shift(
+                day,
+                kind,
+                counts[kind],
+                requirements.get(kind, []),
+                blocked
+            )
+            shifts.append(shift)
 
     return shifts
 
 
+def get_blocked_ids(doctors, day, shift_type):
+    blocked = set()
 
+    for doctor in doctors:
+        for period in doctor.get("availability_periods", []):
+            if period["start"] <= day <= period["end"]:
+                if shift_type not in period["allowed_shifts"]:
+                    blocked.add(doctor["id"])
+
+    return blocked

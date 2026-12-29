@@ -5,21 +5,45 @@
     "mode": "ALL",
     "limit": 5,
     "timeout": 30,
-    "processes": 4,
+    "processes": 2,
     "doctors": [
         {
             "id": 1,
             "name": "Georgia Greene",
-            "min_weekly_shifts": 1,
-            "max_weekly_shifts": 1
+            "availability_periods": [
+                {
+                    "start": "2026-12-26",
+                    "end": "2026-12-26",
+                    "allowed_shifts": []
+                }
+            ]
         },
         {
             "id": 2,
-            "name": "Hazel Hartley"
+            "name": "Hazel Hartley",
+            "availability_periods": [
+                {
+                    "start": "2026-12-26",
+                    "end": "2026-12-27",
+                    "allowed_shifts": ["day"]
+                }
+            ]
+        },
+        {
+            "id": 3,
+            "name": "Grant Cross"
         }
     ],
     "shifts": {
-        "day": 1,
-        "night": 0
+        "day": 2,
+        "night": 1
+    },
+    "weekend_shifts": {
+        "day": 1
+    },
+    "shift_overrides": {
+        "2026-12-27": {
+            "day": 2
+        }
     }
 }
