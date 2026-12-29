@@ -173,7 +173,14 @@ def validate_mode(config: dict) -> None:
 
 
 def validate_config(config: dict) -> None:
-    required_keys = ["hospital_name", "start_date", "days", "doctors", "shifts"]
+    required_keys = [
+        "hospital_name",
+        "start_date",
+        "days",
+        "doctors",
+        "shifts"
+    ]
+
     processes = config.get("processes", 2)
 
     if type(processes) is not int or processes <= 0:
@@ -186,9 +193,8 @@ def validate_config(config: dict) -> None:
     if type(config["days"]) is not int or config["days"] <= 0:
         raise ValueError("Days must be an integer greater than 0.")
 
-
     if not isinstance(config["doctors"], list) or not config["doctors"]:
-        raise ValueError(f"Doctors must be a non-empty list.")
+        raise ValueError("Doctors must be a non-empty list.")
 
     if not isinstance(config["hospital_name"], str) or not config["hospital_name"].strip():
         raise ValueError("Hospital name must be a non-empty string.")
@@ -205,13 +211,34 @@ def validate_config(config: dict) -> None:
 
             validate_qualifications(requirements[shift_type])
 
-
-
-
     validate_doctors(config["doctors"])
+    validate_weekly_limits(config["doctors"])
     validate_shifts(config["shifts"])
     validate_date(config["start_date"])
-
     validate_mode(config)
 
 
+def validate_weekly_limits(doctors):
+    for doctor in doctors:
+
+        if "min_weekly_shifts" in doctor:
+            minimum = doctor["min_weekly_shifts"]
+
+            if type(minimum) is not int or minimum < 0:
+                raise ValueError(
+                    "Minimum weekly shifts must be a non-negative integer."
+                )
+
+        if "max_weekly_shifts" in doctor:
+            maximum = doctor["max_weekly_shifts"]
+
+            if type(maximum) is not int or maximum < 0:
+                raise ValueError(
+                    "Maximum weekly shifts must be a non-negative integer."
+                )
+
+        if "min_weekly_shifts" in doctor and "max_weekly_shifts" in doctor:
+            if doctor["min_weekly_shifts"] > doctor["max_weekly_shifts"]:
+                raise ValueError(
+                    "Minimum weekly shifts cannot exceed maximum weekly shifts."
+                )

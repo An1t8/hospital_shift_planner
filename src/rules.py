@@ -11,6 +11,20 @@ def count_shifts(doctor, schedule):
 
     return count
 
+def count_weekly_shifts(doctor, schedule, week):
+    count = 0
+
+    for assigned_shift, assigned_group in schedule:
+
+        assigned_week = assigned_shift.day.isocalendar()[:2]
+
+        if assigned_week == week:
+            for assigned_doctor in assigned_group:
+                if assigned_doctor.doctor_id == doctor.doctor_id:
+                    count += 1
+
+    return count
+
 
 def worked_previous_night(doctor, shift, schedule):
     for assigned_shift, assigned_group in schedule:
@@ -54,6 +68,12 @@ def can_work(doctor, shift, schedule):
         if count_shifts(doctor, schedule) >= doctor.max_shifts:
             return False
 
+    if doctor.max_weekly_shifts is not None:
+        week = shift.day.isocalendar()[:2]
+
+        if count_weekly_shifts(doctor, schedule, week) >= doctor.max_weekly_shifts:
+            return False
+
     if doctor.rest_after_night or not doctor.consecutive_nights_allowed:
         if worked_previous_night(doctor, shift, schedule):
 
@@ -77,9 +97,20 @@ def can_work(doctor, shift, schedule):
 
 
 def has_min_shifts(doctors, schedule):
+    weeks = set()
+
+    for shift, group in schedule:
+        week = shift.day.isocalendar()[:2]
+        weeks.add(week)
+
     for doctor in doctors:
         if count_shifts(doctor, schedule) < doctor.min_shifts:
             return False
+
+        if doctor.min_weekly_shifts > 0:
+            for week in weeks:
+                if count_weekly_shifts(doctor, schedule, week) < doctor.min_weekly_shifts:
+                    return False
 
     return True
 

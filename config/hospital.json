@@ -1,44 +1,25 @@
 {
     "hospital_name": "VancouverStorm Hospital",
     "start_date": "2026-12-26",
-    "days": 10,
-    "mode": "TIMEOUT",
+    "days": 3,
+    "mode": "ALL",
     "limit": 5,
-    "timeout": 1,
+    "timeout": 30,
     "processes": 4,
     "doctors": [
         {
             "id": 1,
             "name": "Georgia Greene",
-            "qualifications": ["surgery"]
+            "min_weekly_shifts": 1,
+            "max_weekly_shifts": 1
         },
         {
             "id": 2,
-            "name": "Hazel Hartley",
-            "qualifications": ["surgery"]
-        },
-        {
-            "id": 3,
-            "name": "Grant Cross",
-            "must_work_with": [1]
-        },
-        {
-            "id": 4,
-            "name": "Kennedy Kay",
-            "cannot_work_with": [1]
-        },
-        {
-            "id": 5,
-            "name": "Josh Chen",
-            "qualifications": ["cardiology"]
+            "name": "Hazel Hartley"
         }
     ],
     "shifts": {
-        "day": 2,
-        "night": 2
-    },
-    "required_qualifications": {
-        "day": ["surgery"],
-        "night": ["surgery"]
+        "day": 1,
+        "night": 0
     }
 }
