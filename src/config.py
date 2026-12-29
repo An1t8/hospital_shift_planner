@@ -267,7 +267,7 @@ def validate_calendar(config):
     overrides = config.get("shift_overrides", {})
 
     if not isinstance(overrides, dict):
-        raise ValueError("Configuration values must be a dictionary.")
+        raise ValueError("Shift overrides must be an object.")
 
     for day, values in overrides.items():
         validate_date(day)
@@ -280,8 +280,9 @@ def validate_calendar(config):
             raise ValueError("Availability periods must be a list.")
 
         for period in periods:
+
             if not isinstance(period, dict):
-                raise ValueError("Each availability period must be an object.")
+                raise ValueError("Each period must be an object.")
 
             start = period.get("start")
             end = period.get("end")
@@ -295,8 +296,30 @@ def validate_calendar(config):
             allowed = period.get("allowed_shifts")
 
             if not isinstance(allowed, list):
-                raise ValueError("Period allowed_shifts must be a list.")
+                raise ValueError("Allowed shifts must be a list.")
 
             for kind in allowed:
                 if kind not in ["day", "night"]:
                     raise ValueError("Invalid shift type in period.")
+
+    pairs = config.get("weekend_only_pairs", [])
+
+    if not isinstance(pairs, list):
+        raise ValueError("Weekend only pairs must be a list.")
+
+    doctor_ids = set()
+
+    for doctor in config["doctors"]:
+        doctor_ids.add(doctor["id"])
+
+    for pair in pairs:
+
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError("Each pair must contain two doctor IDs.")
+
+        for doctor_id in pair:
+            if type(doctor_id) is not int or doctor_id not in doctor_ids:
+                raise ValueError("Invalid doctor ID in weekend pair.")
+
+        if pair[0] == pair[1]:
+            raise ValueError("A pair must contain two different doctors.")

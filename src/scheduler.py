@@ -20,7 +20,20 @@ def get_available_doctors(doctors, shift, schedule):
 
 def get_available_combinations(available_doctors, shift):
     count = shift.required_doctors
-    return combinations(available_doctors, count)
+
+    for group in combinations(available_doctors, count):
+        group_ids = set()
+        for doctor in group:
+            group_ids.add(doctor.doctor_id)
+        valid = True
+
+        for first_id, second_id in shift.forbidden_pairs:
+
+            if first_id in group_ids and second_id in group_ids:
+                valid = False
+                break
+        if valid:
+            yield group
 
 def should_stop(config, start_time, stop_event, pause_event):
     while True:

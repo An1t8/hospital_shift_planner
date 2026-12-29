@@ -34,6 +34,7 @@ def generate_shifts(config: dict) -> list:
     start = date.fromisoformat(config["start_date"])
     requirements = config.get("required_qualifications", {})
     overrides = config.get("shift_overrides", {})
+    weekend_pairs = config.get("weekend_only_pairs", [])
 
     for offset in range(config["days"]):
 
@@ -43,10 +44,14 @@ def generate_shifts(config: dict) -> list:
 
         if day.weekday() >= 5:
             counts.update(config.get("weekend_shifts", {}))
+            forbidden_pairs = []
+        else:
+            forbidden_pairs = weekend_pairs
 
         counts.update(overrides.get(key, {}))
 
         for kind in ["day", "night"]:
+
             if counts[kind] == 0:
                 continue
 
@@ -56,8 +61,10 @@ def generate_shifts(config: dict) -> list:
                 kind,
                 counts[kind],
                 requirements.get(kind, []),
-                blocked
+                blocked,
+                forbidden_pairs
             )
+
             shifts.append(shift)
 
     return shifts

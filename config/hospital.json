@@ -1,7 +1,7 @@
 {
     "hospital_name": "VancouverStorm Hospital",
-    "start_date": "2026-12-26",
-    "days": 3,
+    "start_date": "2027-01-08",
+    "days": 2,
     "mode": "ALL",
     "limit": 5,
     "timeout": 30,
@@ -9,25 +9,11 @@
     "doctors": [
         {
             "id": 1,
-            "name": "Georgia Greene",
-            "availability_periods": [
-                {
-                    "start": "2026-12-26",
-                    "end": "2026-12-26",
-                    "allowed_shifts": []
-                }
-            ]
+            "name": "Georgia Greene"
         },
         {
             "id": 2,
-            "name": "Hazel Hartley",
-            "availability_periods": [
-                {
-                    "start": "2026-12-26",
-                    "end": "2026-12-27",
-                    "allowed_shifts": ["day"]
-                }
-            ]
+            "name": "Hazel Hartley"
         },
         {
             "id": 3,
@@ -36,14 +22,9 @@
     ],
     "shifts": {
         "day": 2,
-        "night": 1
+        "night": 0
     },
-    "weekend_shifts": {
-        "day": 1
-    },
-    "shift_overrides": {
-        "2026-12-27": {
-            "day": 2
-        }
-    }
+    "weekend_only_pairs": [
+        [1, 2]
+    ]
 }
