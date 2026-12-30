@@ -1,0 +1,89 @@
+{
+  "hospital_name": "VU3 Hospital",
+  "start_date": "2027-02-01",
+  "days": 7,
+  "mode": "LIMIT",
+  "processes": 4,
+  "doctors": [
+    {
+      "id": 1,
+      "name": "Adam",
+      "qualifications": [
+        "surgery"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Barbora",
+      "qualifications": [
+        "surgery"
+      ],
+      "cannot_work_with": [
+        3
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Cyril",
+      "qualifications": [
+        "surgery"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "David",
+      "must_work_with": [
+        1,
+        7
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Eva",
+      "unavailable_weekdays": [
+        1,
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Filip",
+      "unavailable_weekdays": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Gabriela",
+      "qualifications": [
+        "surgery",
+        "intensive care"
+      ],
+      "consecutive_nights_allowed": false
+    },
+    {
+      "id": 8,
+      "name": "Hana",
+      "qualifications": [
+        "anaesthesiology"
+      ],
+      "allowed_shifts": [
+        "day"
+      ]
+    }
+  ],
+  "shifts": {
+    "day": 2,
+    "night": 2
+  },
+  "limit": 10,
+  "required_qualifications": {
+    "day": [
+      "surgery"
+    ],
+    "night": [
+      "surgery"
+    ]
+  }
+}

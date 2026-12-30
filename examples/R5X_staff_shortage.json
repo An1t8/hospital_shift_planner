@@ -1,0 +1,53 @@
+{
+  "hospital_name": "R5X Hospital",
+  "start_date": "2027-02-01",
+  "days": 7,
+  "mode": "ALL",
+  "processes": 4,
+  "doctors": [
+    {
+      "id": 1,
+      "name": "Adam",
+      "unavailable_dates": [
+        "2027-02-05"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Barbora",
+      "unavailable_dates": [
+        "2027-02-05"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Cyril",
+      "unavailable_dates": [
+        "2027-02-05"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "David",
+      "availability_periods": [
+        {
+          "start": "2027-02-01",
+          "end": "2027-02-07",
+          "allowed_shifts": []
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Eva"
+    },
+    {
+      "id": 6,
+      "name": "Filip"
+    }
+  ],
+  "shifts": {
+    "day": 2,
+    "night": 2
+  }
+}

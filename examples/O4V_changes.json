@@ -1,0 +1,94 @@
+{
+  "hospital_name": "O4V Hospital",
+  "start_date": "2027-02-01",
+  "days": 28,
+  "mode": "LIMIT",
+  "processes": 4,
+  "doctors": [
+    {
+      "id": 1,
+      "name": "Adam",
+      "availability_periods": [
+        {
+          "start": "2027-02-08",
+          "end": "2027-02-14",
+          "allowed_shifts": []
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Barbora",
+      "unavailable_weekdays": [
+        0
+      ],
+      "available_dates": [
+        "2027-02-22"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Cyril",
+      "availability_periods": [
+        {
+          "start": "2027-02-01",
+          "end": "2027-02-14",
+          "allowed_shifts": [
+            "day"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "David",
+      "max_shifts": 8
+    },
+    {
+      "id": 5,
+      "name": "Eva"
+    },
+    {
+      "id": 6,
+      "name": "Filip"
+    },
+    {
+      "id": 7,
+      "name": "Gabriela",
+      "max_consecutive_days": 3
+    },
+    {
+      "id": 8,
+      "name": "Hana",
+      "min_weekly_day_shifts": 1
+    },
+    {
+      "id": 9,
+      "name": "Ivan",
+      "preferred_shifts": [
+        "night"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Jana",
+      "preferred_shifts": [
+        "day"
+      ]
+    }
+  ],
+  "shifts": {
+    "day": 3,
+    "night": 2
+  },
+  "limit": 1,
+  "weekend_shifts": {
+    "day": 2
+  },
+  "weekend_only_pairs": [
+    [
+      5,
+      6
+    ]
+  ]
+}
