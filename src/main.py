@@ -88,6 +88,11 @@ def prepare_calculation(path):
         print(f"Mode: {config.get('mode', 'ALL')}")
         print(f"Processes: {config.get('processes', 2)}")
         return Calculation(config, doctors, shifts)
+    except FileNotFoundError:
+        logging.error("Configuration file not found: %s", path)
+        print(f"Configuration file '{path}' was not found.")
+        print("Create the file and use RELOAD or restart with a valid file path.")
+        return None
     except (OSError, ValueError, OverflowError) as error:
         logging.error("Configuration error: %s", error)
         print(f"Configuration error: {error}")
