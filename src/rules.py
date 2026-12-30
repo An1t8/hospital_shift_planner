@@ -49,7 +49,7 @@ def can_work(doctor, shift, assigned_shifts):
 
 
 def team_meets_requirements(team, shift):
-    team_ids = {doctor.doctor_id for doctor in team}
+    team_ids = {team_member.doctor_id for team_member in team}
     for first_id, second_id in shift.forbidden_pairs:
         if first_id in team_ids and second_id in team_ids:
             return False

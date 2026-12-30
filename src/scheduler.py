@@ -28,12 +28,12 @@ def generate_schedule(doctors, shifts, worker_id, worker_count, should_stop):
     schedule = []
     candidates_by_shift = []
 
-    for shift in shifts:
+    for planned_shift in shifts:
         if should_stop():
             return
-        candidates = [doctor for doctor in doctors if is_available(doctor, shift)]
+        candidates = [doctor for doctor in doctors if is_available(doctor, planned_shift)]
         # A preference affects the order of the search, never eligibility.
-        candidates.sort(key=lambda doctor: shift.shift_type not in doctor.preferred_shifts)
+        candidates.sort(key=lambda doctor: planned_shift.shift_type not in doctor.preferred_shifts)
         candidates_by_shift.append(candidates)
 
     def search(shift_index, work_divided):
@@ -54,12 +54,12 @@ def generate_schedule(doctors, shifts, worker_id, worker_count, should_stop):
         next_index = shift_index + 1
         last_shift_of_week = next_index == len(shifts) or shifts[next_index].week != shift.week
         available_doctors = [
-            doctor for doctor in candidates_by_shift[shift_index]
-            if can_work(doctor, shift, shifts_by_doctor[doctor.doctor_id])
+            candidate for candidate in candidates_by_shift[shift_index]
+            if can_work(candidate, shift, shifts_by_doctor[candidate.doctor_id])
         ]
 
-        def needs_this_shift(doctor):
-            return needs_shift_this_week(doctor, shift, shifts_by_doctor[doctor.doctor_id])
+        def needs_this_shift(candidate):
+            return needs_shift_this_week(candidate, shift, shifts_by_doctor[candidate.doctor_id])
 
         available_doctors.sort(key=needs_this_shift, reverse=True)
 

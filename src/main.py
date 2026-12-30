@@ -160,6 +160,6 @@ if __name__ == "__main__":
     multiprocessing.freeze_support()
     try:
         main()
-    except (OSError, RuntimeError, csv.Error, StopIteration) as error:
+    except (OSError, RuntimeError, csv.Error, StopIteration) as system_error:
         logging.exception("Application error")
-        print(f"System error: {error}")
+        print(f"System error: {system_error}")

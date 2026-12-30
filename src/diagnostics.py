@@ -10,7 +10,7 @@ def diagnose(config: dict, doctors: list[Doctor], shifts: list[Shift]) -> list[s
     weeks_with_shifts = set()
     for shift in shifts:
         weeks_with_shifts.add(shift.week)
-        available_doctors = [doctor for doctor in doctors if is_available(doctor, shift)]
+        available_doctors = [candidate for candidate in doctors if is_available(candidate, shift)]
         required_count = shift.required_doctors
         shift_label = f"{shift.day} {shift.shift_type}"
         if len(available_doctors) < required_count:
@@ -19,10 +19,10 @@ def diagnose(config: dict, doctors: list[Doctor], shifts: list[Shift]) -> list[s
         if only_one_team and not team_meets_requirements(available_doctors, shift):
             issues.append(f"{shift_label}: the only available team violates a pairing or skill rule.")
         for skill in shift.required_qualifications:
-            if not any(skill in doctor.qualifications for doctor in available_doctors):
+            if not any(skill in candidate.qualifications for candidate in available_doctors):
                 issues.append(f"{shift_label}: missing qualification {skill}.")
         daily_count, available_ids = daily_staffing.get(shift.day, (0, set()))
-        available_ids.update(doctor.doctor_id for doctor in available_doctors)
+        available_ids.update(candidate.doctor_id for candidate in available_doctors)
         daily_staffing[shift.day] = daily_count + required_count, available_ids
 
     # A person available for both shifts still fills only one place that day.
