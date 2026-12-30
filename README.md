@@ -1,64 +1,100 @@
 # Hospital Shift Planner
 
-Plan 12-hour day and night shifts with at most one assignment per doctor per date.
-School project by Anita Tomečková (An1t8), developed with OpenAI ChatGPT/Codex assistance for code, testing and documentation. Scheduling rules are educational models.
+A Python console app for planning 12-hour day and night shifts. Each doctor can work at most one shift per date. The scheduling rules are educational examples.
 
-## Run without an IDE
+School project by Anita Tomečková (An1t8). OpenAI ChatGPT/Codex assisted with code, testing and documentation.
 
-Use Python 3.9+ with the standard library. From the project folder run
-`python3 src/main.py` on macOS or `py -3 src\main.py` on Windows 11.
-On Windows you can also double-click `start.bat`. The project needs write access to `logs/` and `results/`.
+## Quick start
 
-The app loads [config/hospital.json](config/hospital.json) and waits. Enter `START`, check `STATUS`, then enter `RESULTS` and `EXIT`. The supplied Friday–Saturday example has **6** schedules.
-To use another file, append its path, e.g. `python3 src/main.py examples/VO1_simple.json`.
+Use Python 3.9 or newer. The app uses only the standard library. Run these commands from the project folder with write access to `logs/` and `results/`.
+
+| Task | macOS | Windows 11 |
+| --- | --- | --- |
+| Start the app | `python3 src/main.py` | Double-click `start.bat` or run `py -3 src\main.py` |
+| Load another file | `python3 src/main.py config/practice.json` | `py -3 src\main.py config\practice.json` |
+| Run tests | `python3 -m unittest discover -s tests -v` | `py -3 -m unittest discover -s tests -v` |
+
+The app loads [hospital.json](config/hospital.json) and waits for a command. Try `CRITICAL`, then `START`. When `STATUS` shows `FINISHED`, enter `RESULTS`. The default example has **6 schedules**.
+
+## Commands
+
+Commands are case-insensitive.
 
 | Command | Action |
 | --- | --- |
-| START / RESTART | Start with the loaded settings / cancel and start over. |
-| STATUS | Show state, time, total, process IDs and per-worker counts. |
-| PAUSE / RESUME | Pause at a checkpoint / continue. Wait for PAUSED to confirm. |
-| RESULTS | Preview up to 10 schedules and show the CSV folder. |
-| DIAGNOSE | Check for staffing shortages and obvious rule conflicts. |
-| ABSENT 3 | Check staffing without doctor 3 for the whole period, without changing the search. |
-| RELOAD | Read the same file again. Valid changes stop the old run. Use START to apply them. Invalid input keeps the previous settings. |
-| STOP / EXIT | Stop workers and keep saved results / close the app. HELP shows the menu. |
+| `START` | Search using the loaded settings. |
+| `STATUS` | Show the state, elapsed time, total results, worker IDs and counts. |
+| `PAUSE` / `RESUME` | Pause workers at their next checkpoint or continue. Confirm `PAUSED` with `STATUS`. |
+| `RESTART` | Stop the current run and start over with the same settings. |
+| `RESULTS` | Preview up to 10 schedules and show the CSV folder. |
+| `CRITICAL` | Check staffing without starting or changing the search. |
+| `RELOAD` | Read the same file again. Valid changes end the current run. Enter `START` to use them. Invalid input keeps the previous settings. |
+| `HELP` | Show the menu. |
+| `EXIT` | Stop all workers and close the app. |
+
+### Staffing report
+
+`CRITICAL` subtracts required doctors from available doctors for each shift. A positive reserve gives `OK`, zero gives `CRITICAL` and a negative reserve gives `SHORTAGE`. The report also checks whether enough **different** doctors can cover the day and night shifts together. Even with spare staff, qualifications, pairings or rest rules may prevent a valid schedule.
 
 ## Configuration
 
-Save UTF-8 JSON with dates in `YYYY-MM-DD` format. Required fields are `hospital_name`, `start_date`, positive `days`, `doctors` and `shifts` (e.g. `{"day":2,"night":1}`). Zero disables a shift.
+Edit a UTF-8 JSON file and use dates in `YYYY-MM-DD` format. A minimal example is shown below.
 
-- `mode` defaults to `ALL` (exhaustive). `LIMIT` takes a positive integer `limit` for the whole run. `TIMEOUT` takes positive integer `timeout` seconds, including startup and pauses. `processes` caps workers (default 2).
-- `weekend_shifts` overrides Saturday/Sunday counts. `shift_overrides` maps dates to counts and wins over both defaults. Omitted counts stay unchanged.
-- `required_qualifications` maps shift types to skills the team must cover. `weekend_only_pairs` lists ID pairs such as `[[1,2]]` forbidden together on weekdays.
+```json
+{
+  "hospital_name": "Rosewood Medical Center",
+  "start_date": "2027-02-01",
+  "days": 1,
+  "doctors": [
+    {"doctor_id": 1, "name": "Georgia Greene"},
+    {"doctor_id": 2, "name": "Hazel Hartley"}
+  ],
+  "shifts": {"day": 1, "night": 1}
+}
+```
 
-Each doctor needs a unique positive integer `id` and a `name`. All fields below are optional.
+All five top-level fields above are required. Use a positive number of days and a unique positive integer `doctor_id` for each doctor. Set a shift count to zero to disable it.
+
+| Search mode | Behavior |
+| --- | --- |
+| `"mode": "ALL"` | Find every valid schedule. This is the default. |
+| `"mode": "LIMIT", "limit": 10` | Find up to 10 distinct schedules across all workers. |
+| `"mode": "TIMEOUT", "timeout": 30` | Search for up to 30 seconds, including startup and pauses. |
+
+Use positive integers for `limit`, `timeout` and `processes`. The default worker cap is 2. A search may finish before reaching its limit.
+
+### Staffing and doctor rules
+
+- `weekend_shifts` changes Saturday and Sunday staffing. `shift_overrides` maps dates to staffing counts and takes priority. Omitted counts stay unchanged.
+- `required_qualifications` lists skills each team must cover by shift type. `weekend_only_pairs` lists doctor ID pairs such as `[[1, 2]]` who can work together only on weekends.
+
+Each doctor can have the following optional settings.
 
 | Fields | Meaning |
 | --- | --- |
-| `unavailable_weekdays`, `available_dates`, `unavailable_dates` | Weekday exclusions (Monday 0 to Sunday 6), exceptions to weekday exclusions, absolute days off. |
-| `allowed_shifts`, `availability_periods` | Allowed types (default both). Each period further restricts them, e.g. `{"start":"2027-02-08","end":"2027-02-14","allowed_shifts":[]}` means leave, both dates included. |
-| `min_shifts`, `max_shifts` | Total limits. Minimums default to 0, maximums to unlimited. |
-| `min_weekly_shifts`, `max_weekly_shifts`, `min_weekly_day_shifts`, `min_weekly_night_shifts` | Per Monday–Sunday week, including partial weeks. |
+| `unavailable_weekdays`, `available_dates`, `unavailable_dates` | Weekday exclusions (Monday 0 to Sunday 6), exceptions to weekday exclusions, and absolute days off. |
+| `allowed_shifts`, `availability_periods` | Both shift types are allowed by default. Each period can restrict them further. For leave, use `{"start":"2027-02-08","end":"2027-02-14","allowed_shifts":[]}`. Both dates are included. |
+| `min_shifts`, `max_shifts` | Total limits. Minimums default to 0 and maximums to unlimited. |
+| `min_weekly_shifts`, `max_weekly_shifts`, `min_weekly_day_shifts`, `min_weekly_night_shifts` | Limits per Monday–Sunday week, including partial weeks. |
 | `rest_after_night`, `consecutive_nights_allowed`, `max_consecutive_days` | Set the first to true to prevent next-day day shifts, the second to false to prevent consecutive nights, or specify a positive work streak limit. |
-| `qualifications`, `must_work_with`, `cannot_work_with` | Skills, IDs of colleagues (at least one if listed), and IDs excluded from the same shift. |
-| `preferred_shifts` | Try these types first, e.g. `["night"]`. CSV scores count matches. Search does not guarantee an optimal score. |
+| `qualifications`, `must_work_with`, `cannot_work_with` | Skills, colleague IDs requiring at least one match, and IDs excluded from the same team. |
+| `preferred_shifts` | Try preferred shift types first. CSV scores count matches. The search does not guarantee an optimal score. |
 
-## Examples and checks
+## Examples
 
-| File in [examples](examples/) | Expected result |
+| Configuration | Expected result |
 | --- | --- |
-| VO1_simple.json | 4 distinct schedules |
-| VT2_availability.json | 4,066,278 schedules, about 457 MB of CSV |
-| VU3_qualifications.json | 10 schedules with qualified teams |
-| O4V_changes.json | 1 schedule for 28 days |
-| R5X_staff_shortage.json | No solution. Friday needs 4 different doctors and has 2. |
+| [Simple shifts](examples/VO1_simple.json) | 4 distinct schedules |
+| [Rest after night shifts](config/practice.json) | 32 schedules |
+| [Individual availability](examples/VT2_availability.json) | 4,066,278 schedules in ALL mode, about 457 MB of CSV |
+| [Qualifications and pairs](examples/VU3_qualifications.json) | 10 schedules in LIMIT mode |
+| [Changing availability](examples/O4V_changes.json) | 1 schedule for 28 days |
+| [Staff shortage](examples/R5X_staff_shortage.json) | No solution. Friday needs 4 different doctors and has 2. |
 
-Run `python3 -m unittest discover -s tests -v` (Windows: `py -3 -m unittest discover -s tests -v`).
+## Search and output
 
-## How it works
+The scheduler builds a schedule one shift at a time and backtracks to try other teams. Workers split the first branching choice by team index. Shared signals control pauses and shutdown. A lock protects the result limit across processes.
 
-`main.py` controls the menu. `config.py` validates input. `models.py` and `shift_generator.py` build shifts and doctors. `rules.py` checks teams and histories. `diagnostics.py` detects some conflicts before search.
+Each run creates a folder in `results/` with one CSV per worker. Each row represents a schedule, with a preference score followed by one column per shift. Result order can vary. Each process records its activity in `logs/`.
 
-`scheduler.py` tries teams by backtracking. At the first choice with spare candidates, worker i searches combinations whose index modulo the worker count equals i. `parallel.py` uses spawned processes, shared events for pause/stop and a lock for the global limit. `logger.py` records each process separately.
-
-Each run streams one CSV per worker to its own folder in `results/`. Rows are schedules, columns are shifts. Result order varies. Large searches can exhaust disk space, so try LIMIT first. A timeout, manual stop or an inconclusive diagnostic cannot prove there is no solution.
+Large searches can fill the disk. Try `LIMIT` first. If a timeout or interruption ends a search with zero results, a solution may still exist.
