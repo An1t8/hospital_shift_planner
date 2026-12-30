@@ -1,110 +1,89 @@
+"""Build schedules one shift at a time and undo assignments when trying another team."""
+
 from itertools import combinations
-import time
-import logging
 
-from rules import (
-    can_work,
-    has_min_shifts,
-    has_required_qualifications,
-    has_valid_relationships
-)
+from rules import can_work, is_available, team_meets_requirements, weekly_minimums_met
 
 
-def get_available_doctors(doctors, shift, schedule):
-    available_doctors = []
+def needs_shift_this_week(doctor, shift, assigned_shifts):
+    """Prioritize doctors who still need a day or night shift this week."""
+    if shift.shift_type == "day":
+        minimum = doctor.min_weekly_day_shifts
+    else:
+        minimum = doctor.min_weekly_night_shifts
 
-    for doctor in doctors:
-        if can_work(doctor, shift, schedule):
-            available_doctors.append(doctor)
-    return available_doctors
+    if minimum == 0:
+        return False
 
-def get_available_combinations(available_doctors, shift):
-    count = shift.required_doctors
-
-    for group in combinations(available_doctors, count):
-        group_ids = set()
-        for doctor in group:
-            group_ids.add(doctor.doctor_id)
-        valid = True
-
-        for first_id, second_id in shift.forbidden_pairs:
-
-            if first_id in group_ids and second_id in group_ids:
-                valid = False
-                break
-        if valid:
-            yield group
-
-def should_stop(config, start_time, stop_event, pause_event):
-    while True:
-        if stop_event.is_set():
-            return True
-
-        if config.get("mode") == "TIMEOUT":
-            elapsed_time = time.monotonic() - start_time
-
-            if elapsed_time >= config["timeout"]:
-                stop_event.set()
-                return True
-        if not pause_event.is_set():
-            return False
-        stop_event.wait(0.1)
+    matching_shifts = sum(
+        previous_shift.shift_type == shift.shift_type and previous_shift.week == shift.week
+        for previous_shift in assigned_shifts
+    )
+    return matching_shifts < minimum
 
 
-def generate_schedule(doctors, shifts, schedule, results,
-                      config, start_time, lock, stop_event,
-                      pause_event, worker_id, counts):
+def generate_schedule(doctors, shifts, worker_id, worker_count, should_stop):
+    """Yield each complete schedule once, even when several workers are searching."""
+    shifts_by_doctor = {doctor.doctor_id: [] for doctor in doctors}
+    schedule = []
+    candidates_by_shift = []
 
-    if should_stop(config, start_time, stop_event, pause_event):
-        return
-    if len(schedule) == len(shifts):
-
-        if has_min_shifts(doctors, schedule):
-
-            with lock:
-                if stop_event.is_set():
-                    return
-
-                if config.get("mode") == "TIMEOUT":
-                    if time.monotonic() - start_time >= config["timeout"]:
-                        stop_event.set()
-                        return
-                if config.get("mode") == "LIMIT":
-                    if len(results) >= config["limit"]:
-                        stop_event.set()
-                        return
-                results.append(schedule.copy())
-                counts[worker_id] += 1
-                if counts[worker_id] % 1000 == 0:
-                    logging.info(
-                        f"Progress: {counts[worker_id]} schedules found."
-                    )
-
-                if config.get("mode") == "LIMIT":
-                    if len(results) >= config["limit"]:
-                        stop_event.set()
-        return
-
-    current_shift = shifts[len(schedule)]
-    available_doctors = get_available_doctors(
-        doctors, current_shift, schedule)
-
-    doctor_groups = get_available_combinations(
-        available_doctors, current_shift)
-    for group in doctor_groups:
-
-        if should_stop(config, start_time, stop_event, pause_event):
+    for shift in shifts:
+        if should_stop():
             return
-        if not has_required_qualifications(group, current_shift):
-            continue
+        candidates = [doctor for doctor in doctors if is_available(doctor, shift)]
+        # A preference affects the order of the search, never eligibility.
+        candidates.sort(key=lambda doctor: shift.shift_type not in doctor.preferred_shifts)
+        candidates_by_shift.append(candidates)
 
-        if not has_valid_relationships(group):
-            continue
-        schedule.append((current_shift, group))
+    def search(shift_index, work_divided):
+        if should_stop():
+            return
 
-        generate_schedule(
-            doctors, shifts, schedule, results,
-            config, start_time, lock, stop_event,
-            pause_event, worker_id, counts
-        )
-        schedule.pop()
+        if shift_index == len(shifts):
+            # If every assignment was forced, only the first worker saves it.
+            if not work_divided and worker_id != 0:
+                return
+            for doctor in doctors:
+                if len(shifts_by_doctor[doctor.doctor_id]) < doctor.min_shifts:
+                    return
+            yield schedule.copy()
+            return
+
+        shift = shifts[shift_index]
+        next_index = shift_index + 1
+        last_shift_of_week = next_index == len(shifts) or shifts[next_index].week != shift.week
+        available_doctors = [
+            doctor for doctor in candidates_by_shift[shift_index]
+            if can_work(doctor, shift, shifts_by_doctor[doctor.doctor_id])
+        ]
+
+        def needs_this_shift(doctor):
+            return needs_shift_this_week(doctor, shift, shifts_by_doctor[doctor.doctor_id])
+
+        available_doctors.sort(key=needs_this_shift, reverse=True)
+
+        # Divide the first choice among workers. Each worker then explores its own teams.
+        divide_here = not work_divided and len(available_doctors) > shift.required_doctors
+        possible_teams = combinations(available_doctors, shift.required_doctors)
+        for team_index, team in enumerate(possible_teams):
+            if should_stop():
+                return
+            if divide_here and team_index % worker_count != worker_id:
+                continue
+            if not team_meets_requirements(team, shift):
+                continue
+
+            schedule.append((shift, team))
+            for doctor in team:
+                shifts_by_doctor[doctor.doctor_id].append(shift)
+
+            if not last_shift_of_week or weekly_minimums_met(doctors, shifts_by_doctor, shift.week):
+                yield from search(next_index, work_divided or divide_here)
+
+            # Undo this assignment before trying another team for the same shift.
+            for doctor in team:
+                shifts_by_doctor[doctor.doctor_id].pop()
+            schedule.pop()
+
+    yield from search(0, False)
