@@ -5,15 +5,25 @@ from models import Doctor, Shift
 
 
 def create_doctors(doctors_data):
+    """
+    Create one doctor per validated record.
+
+    :param doctors_data: Doctor dictionaries from the configuration.
+    :return: List of doctors in input order.
+    """
     doctors = []
     for doctor_data in doctors_data:
-        settings = doctor_data.copy()
-        doctor_id = settings.pop("id")
-        doctors.append(Doctor(doctor_id, **settings))
+        doctors.append(Doctor(**doctor_data))
     return doctors
 
 
 def generate_shifts(config):
+    """
+    Apply staffing overrides and skip shifts that need no doctors.
+
+    :param config: Validated hospital configuration.
+    :return: Shifts in chronological order, with day before night.
+    """
     shifts = []
     start_date = date.fromisoformat(config["start_date"])
     qualifications_by_type = config.get("required_qualifications", {})
