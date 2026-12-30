@@ -6,7 +6,7 @@
   "processes": 4,
   "doctors": [
     {
-      "id": 1,
+      "doctor_id": 1,
       "name": "Adam",
       "rest_after_night": true,
       "unavailable_weekdays": [
@@ -15,7 +15,7 @@
       ]
     },
     {
-      "id": 2,
+      "doctor_id": 2,
       "name": "Barbora",
       "rest_after_night": true,
       "unavailable_weekdays": [
@@ -24,7 +24,7 @@
       ]
     },
     {
-      "id": 3,
+      "doctor_id": 3,
       "name": "Cyril",
       "rest_after_night": true,
       "allowed_shifts": [
@@ -32,13 +32,13 @@
       ]
     },
     {
-      "id": 4,
+      "doctor_id": 4,
       "name": "David",
       "rest_after_night": true,
       "min_weekly_shifts": 2
     },
     {
-      "id": 5,
+      "doctor_id": 5,
       "name": "Eva",
       "rest_after_night": true,
       "max_weekly_shifts": 3
