@@ -1,3 +1,5 @@
+"""Test configuration, scheduling rules and parallel search controls."""
+
 import csv
 import sys
 import time
@@ -17,10 +19,25 @@ from shift_generator import create_doctors, generate_shifts
 
 
 def load_example(code):
+    """
+    Load the first example matching a scenario code.
+
+    :param code: File name prefix such as VO1.
+    :return: Validated example configuration.
+    :raises StopIteration: If no example matches the code.
+    :raises OSError: If the example cannot be read.
+    :raises ValueError: If the configuration is invalid.
+    """
     return load_config(next((ROOT / "examples").glob(code + "*.json")))
 
 
 def find_schedules(config):
+    """
+    Run the search in the test process.
+
+    :param config: Hospital configuration for the test.
+    :return: Iterator over valid schedules.
+    """
     return generate_schedule(
         create_doctors(config["doctors"]), generate_shifts(config),
         worker_id=0, worker_count=1, should_stop=lambda: False,
@@ -28,9 +45,11 @@ def find_schedules(config):
 
 
 class RulesTest(unittest.TestCase):
+    """Check input validation and scheduling rules without worker processes."""
     def test_calendar_and_weekend_pair(self):
+        """Verify that a weekend-only pair can work together on Saturday but not Friday."""
         config = load_example("VO1")
-        config["doctors"].append({"id": 3, "name": "Grant"})
+        config["doctors"].append({"doctor_id": 3, "name": "Grant"})
         config.update(
             start_date="2027-01-08", shifts={"day": 2, "night": 0}, weekend_only_pairs=[[1, 2]]
         )
@@ -46,6 +65,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(len(list(find_schedules(config))), 9)
 
     def test_validation(self):
+        """Reject invalid limits, dates, staffing rules and unknown fields."""
         invalid_examples = [
             {"limit": -1},
             {"mode": "TIMEOUT"},
@@ -65,6 +85,7 @@ class RulesTest(unittest.TestCase):
             validate_config(config)
 
     def test_temporary_rules_and_exceptions(self):
+        """Check date exceptions, temporary shift restrictions and staffing overrides."""
         config = load_example("O4V")
         shifts = generate_shifts(config)
         doctors = create_doctors(config["doctors"])
@@ -78,12 +99,14 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(generate_shifts(config)[10].required_doctors, 1)
 
     def test_week_boundary(self):
+        """Apply weekly limits separately on each side of a Monday."""
         config = load_example("VO1")
         config.update(start_date="2026-12-26", days=3, shifts={"day": 1, "night": 0})
         config["doctors"][0].update(min_weekly_shifts=1, max_weekly_shifts=1)
         self.assertEqual(len(list(find_schedules(config))), 2)
 
     def test_night_rest_and_limits(self):
+        """Check how night rest and a total shift limit reduce valid schedules."""
         config = load_example("VO1")
         for doctor in config["doctors"]:
             doctor["rest_after_night"] = True
@@ -92,6 +115,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(list(find_schedules(config)), [])
 
     def test_preferences_do_not_exclude(self):
+        """Verify that preferences affect search order without excluding schedules."""
         config = load_example("VO1")
         config["doctors"][1]["preferred_shifts"] = ["day"]
         results = list(find_schedules(config))
@@ -102,6 +126,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(first_team[0].doctor_id, 2)
 
     def test_four_weeks(self):
+        """Check staffing and individual restrictions across a four-week schedule."""
         config = load_example("O4V")
         schedule = next(find_schedules(config))
         self.assertEqual(len(schedule), 56)
@@ -138,7 +163,16 @@ class RulesTest(unittest.TestCase):
 
 
 class ProcessTest(unittest.TestCase):
+    """Check parallel searches and worker controls using temporary output folders."""
     def start_example(self, code, **changes):
+        """
+        Start an example and register cleanup for its workers and files.
+
+        :param code: Example file name prefix.
+        :param changes: Configuration overrides for this test.
+        :return: Calculation used to inspect the run.
+        :raises ValueError: If the modified configuration is invalid.
+        """
         config = {**load_example(code), **changes}
         validate_config(config)
         temporary_directory = TemporaryDirectory()
@@ -152,12 +186,20 @@ class ProcessTest(unittest.TestCase):
         return calculation
 
     def wait_for_results(self, calculation):
+        """
+        Wait up to twelve seconds for each worker to finish successfully.
+
+        :param calculation: Calculation whose workers to join.
+        :return: Total number of saved schedules.
+        :raises AssertionError: If a worker fails or does not finish in time.
+        """
         for process in calculation.processes:
             process.join(12)
             self.assertEqual(process.exitcode, 0)
         return sum(calculation.control.counts)
 
     def test_all_and_limit(self):
+        """Check unique CSV results when searching exhaustively or with a shared limit."""
         for mode, limit, expected_count in [("ALL", 1, 4), ("LIMIT", 3, 3), ("LIMIT", 10, 4)]:
             calculation = self.start_example("VO1", mode=mode, limit=limit)
             self.assertEqual(self.wait_for_results(calculation), expected_count)
@@ -171,6 +213,7 @@ class ProcessTest(unittest.TestCase):
                 self.assertNotEqual(second_day, second_night)
 
     def test_qualifications_and_pairs(self):
+        """Check qualifications and colleague restrictions in saved schedules."""
         calculation = self.start_example("VU3")
         self.assertEqual(self.wait_for_results(calculation), 10)
         unique_schedules = set()
@@ -192,11 +235,13 @@ class ProcessTest(unittest.TestCase):
         self.assertEqual(len(unique_schedules), 10)
 
     def test_shortage(self):
+        """Verify that insufficient staffing prevents a search."""
         calculation = self.start_example("R5X")
         self.assertIn("short by 2", calculation.issues[0])
         self.assertEqual(calculation.state(), "INFEASIBLE")
 
     def test_pause_resume_restart_stop(self):
+        """Check that results pause, resume and stop and that restart replaces workers."""
         calculation = self.start_example("VT2", processes=2)
         calculation.pause()
         for _ in range(200):
@@ -220,6 +265,7 @@ class ProcessTest(unittest.TestCase):
         self.assertFalse(calculation.is_running())
 
     def test_timeout_includes_pause(self):
+        """Verify that the timeout continues to run while workers are paused."""
         calculation = self.start_example("VT2", mode="TIMEOUT", timeout=1)
         calculation.pause()
         self.wait_for_results(calculation)
