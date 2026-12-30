@@ -1,325 +1,163 @@
 import json
-from pathlib import Path
-from typing import Optional
+from dataclasses import fields
 from datetime import date
 
-def validate_qualifications(qualifications):
-    if not isinstance(qualifications, list):
-        raise ValueError("Qualifications must be a list.")
+from models import Doctor
 
-    for qualification in qualifications:
-        if not isinstance(qualification, str) or not qualification.strip():
-            raise ValueError("Qualification must be a non-empty string.")
+SHIFT_TYPES = ("day", "night")
 
 
-def validate_doctors(doctors: list) -> None:
-    doctor_ids = set()
-
-    for doctor in doctors:
-        if not isinstance(doctor, dict):
-            raise ValueError("Each doctor must be an object.")
-
-        if "id" not in doctor or "name" not in doctor:
-            raise ValueError("Each doctor must have an ID and a name.")
-
-        if type(doctor["id"]) is not int or doctor["id"] <= 0:
-            raise ValueError("Doctor ID must be a positive integer.")
-
-        if doctor["id"] in doctor_ids:
-            raise ValueError(f"Duplicate doctor ID: {doctor['id']}")
-
-        if not isinstance(doctor["name"], str) or not doctor["name"].strip():
-            raise ValueError("Doctor name must be a non-empty string.")
-
-        if "unavailable_dates" in doctor:
-            if not isinstance(doctor["unavailable_dates"], list):
-                raise ValueError("Unavailable dates must be a list.")
-
-            for unavailable_date in doctor["unavailable_dates"]:
-                validate_date(unavailable_date)
-
-        if "unavailable_weekdays" in doctor:
-            if not isinstance(doctor["unavailable_weekdays"], list):
-                raise ValueError("Unavailable weekdays must be a list.")
-
-            for weekday in doctor["unavailable_weekdays"]:
-                if type(weekday) is not int or weekday < 0 or weekday > 6:
-                    raise ValueError("Weekday must be an integer from 0 to 6.")
-
-        if "allowed_shifts" in doctor:
-            if not isinstance(doctor["allowed_shifts"], list):
-                raise ValueError("Allowed shifts must be a list.")
-
-            for shift in doctor["allowed_shifts"]:
-                if shift not in ["day", "night"]:
-                    raise ValueError("Allowed shifts must be either 'day' or 'night'.")
-
-        if "min_shifts" in doctor:
-            if type(doctor["min_shifts"]) is not int or doctor["min_shifts"] < 0:
-                raise ValueError("Minimum shifts must be a non-negative integer.")
-
-        if "max_shifts" in doctor:
-            if type(doctor["max_shifts"]) is not int or doctor["max_shifts"] < 0:
-                raise ValueError("Maximum shifts must be a non-negative integer.")
-
-        if "min_shifts" in doctor and "max_shifts" in doctor:
-            if doctor["min_shifts"] > doctor["max_shifts"]:
-                raise ValueError("Minimum shifts cannot exceed maximum shifts.")
+def load_config(path):
+    with path.open(encoding="utf-8-sig") as file:
+        config = json.load(file)
+    validate_config(config)
+    return config
 
 
-        if "rest_after_night" in doctor:
-            if not isinstance(doctor["rest_after_night"], bool):
-                raise ValueError("Rest after night must be a boolean.")
-
-        if "consecutive_nights_allowed" in doctor:
-            if not isinstance(doctor["consecutive_nights_allowed"], bool):
-                raise ValueError("Consecutive nights allowed must be a boolean.")
-
-        if "max_consecutive_days" in doctor:
-            if type(doctor["max_consecutive_days"]) is not int or doctor["max_consecutive_days"] <= 0:
-                raise ValueError("Maximum consecutive days must be a positive integer.")
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
 
 
-        if "qualifications" in doctor:
-            validate_qualifications(doctor["qualifications"])
-
-        for key in ["must_work_with", "cannot_work_with"]:
-            if key in doctor:
-                if not isinstance(doctor[key], list):
-                    raise ValueError(f"{key} must be a list.")
-
-                for doctor_id in doctor[key]:
-                    if type(doctor_id) is not int or doctor_id <= 0:
-                        raise ValueError("Related doctor ID must be a positive integer.")
-
-                    if doctor_id == doctor["id"]:
-                        raise ValueError("A doctor cannot reference themselves.")
-
-    for doctor in doctors:
-        for key in ["must_work_with", "cannot_work_with"]:
-            for doctor_id in doctor.get(key, []):
-                if doctor_id not in doctor_ids:
-                    raise ValueError(f"Unknown doctor ID: {doctor_id}")
-
-        doctor_ids.add(doctor["id"])
+def validate_integer(value, key, minimum=0):
+    require(type(value) is int and value >= minimum, f"{key} must be an integer >= {minimum}.")
 
 
-def validate_shifts(shifts: dict) -> None:
-    if not isinstance(shifts, dict):
-        raise ValueError("Shifts must be an object.")
-
-    for shift_type in ["day", "night"]:
-        if shift_type not in shifts:
-            raise ValueError(f"Missing shift type: {shift_type}")
-
-        count = shifts[shift_type]
-
-        if type(count) is not int or count < 0:
-            raise ValueError(
-                f"Doctor count for {shift_type} shift must be a non-negative integer."
-            )
-
-
-def validate_date(start_date: str) -> None:
+def validate_date(value):
     try:
-        parsed_date = date.fromisoformat(start_date)
-        if parsed_date.isoformat() != start_date:
+        if date.fromisoformat(value).isoformat() != value:
             raise ValueError
-
     except (ValueError, TypeError):
-        raise ValueError("Date must be valid and in YYYY-MM-DD format.")
+        raise ValueError(f"Invalid date {value!r}. Use YYYY-MM-DD.") from None
 
 
-
-def load_config(file_path: Path) -> Optional[dict]:
-    try:
-        with open(file_path, "r", encoding="utf-8") as file:
-            return json.load(file)
-
-    except FileNotFoundError:
-        print("Configuration file not found.")
-
-    except PermissionError:
-        print("Permission denied when reading the configuration file.")
-
-    except json.JSONDecodeError as errorJSON:
-        print(f"Invalid JSON at line {errorJSON.lineno}, "
-              f"column {errorJSON.colno}.")
-
-    except UnicodeDecodeError:
-        print("Configuration file must be encoded in UTF-8.")
-
-    except OSError as errorOS:
-        print(f"Error reading configuration file: {errorOS}")
+def validate_text_list(values, key, allowed_values=None):
+    require(isinstance(values, list), f"{key} must be a list.")
+    for item in values:
+        require(isinstance(item, str) and item.strip(), f"Invalid text in {key}.")
+        if allowed_values:
+            require(item in allowed_values, f"Unknown {key} value: {item}")
 
 
-    return None
-
-
-def validate_mode(config: dict) -> None:
-    mode = config.get("mode", "ALL")
-
-    if mode not in ["ALL", "LIMIT", "TIMEOUT"]:
-        raise ValueError("Invalid calculation mode.")
-
-    if mode == "LIMIT" or "limit" in config:
-        limit = config.get("limit", 0)
-
-        if type(limit) is not int or limit <= 0:
-            raise ValueError("Limit must be a positive integer.")
-
-    if mode == "TIMEOUT" or "timeout" in config:
-        timeout = config.get("timeout", 0)
-
-        if type(timeout) is not int or timeout <= 0:
-            raise ValueError("Timeout must be a positive integer.")
-
-
-def validate_config(config: dict) -> None:
-    required_keys = [
-        "hospital_name",
-        "start_date",
-        "days",
-        "doctors",
-        "shifts"
-    ]
-
-    processes = config.get("processes", 2)
-
-    if type(processes) is not int or processes <= 0:
-        raise ValueError("Number of processes must be a positive integer.")
-
-    for key in required_keys:
-        if key not in config:
-            raise ValueError(f"Required key {key} is missing")
-
-    if type(config["days"]) is not int or config["days"] <= 0:
-        raise ValueError("Days must be an integer greater than 0.")
-
-    if not isinstance(config["doctors"], list) or not config["doctors"]:
-        raise ValueError("Doctors must be a non-empty list.")
-
-    if not isinstance(config["hospital_name"], str) or not config["hospital_name"].strip():
-        raise ValueError("Hospital name must be a non-empty string.")
-
-    if "required_qualifications" in config:
-        requirements = config["required_qualifications"]
-
-        if not isinstance(requirements, dict):
-            raise ValueError("Required qualifications must be an object.")
-
-        for shift_type in requirements:
-
-            if shift_type not in ["day", "night"]:
-                raise ValueError("Invalid shift type in required qualifications.")
-
-            validate_qualifications(requirements[shift_type])
-
-    validate_doctors(config["doctors"])
-    validate_weekly_limits(config["doctors"])
-    validate_shifts(config["shifts"])
-    validate_date(config["start_date"])
-    validate_mode(config)
-    validate_calendar(config)
-
-
-def validate_weekly_limits(doctors):
-    for doctor in doctors:
-
-        if "min_weekly_shifts" in doctor:
-            minimum = doctor["min_weekly_shifts"]
-
-            if type(minimum) is not int or minimum < 0:
-                raise ValueError(
-                    "Minimum weekly shifts must be a non-negative integer."
-                )
-
-        if "max_weekly_shifts" in doctor:
-            maximum = doctor["max_weekly_shifts"]
-
-            if type(maximum) is not int or maximum < 0:
-                raise ValueError(
-                    "Maximum weekly shifts must be a non-negative integer."
-                )
-
-        if "min_weekly_shifts" in doctor and "max_weekly_shifts" in doctor:
-            if doctor["min_weekly_shifts"] > doctor["max_weekly_shifts"]:
-                raise ValueError(
-                    "Minimum weekly shifts cannot exceed maximum weekly shifts."
-                )
-
-
-def validate_override(values):
-    if not isinstance(values, dict):
-        raise ValueError("Configuration values must be a dictionary.")
-
-    for key, count in values.items():
-        if key not in ["day", "night"]:
-            raise ValueError(f"Unknown shift type: {key}.")
-
-        if type(count) is not int or count < 0:
-            raise ValueError("Shift count must be a non-negative integer.")
-
-
-def validate_calendar(config):
-    validate_override(config.get("weekend_shifts", {}))
-
-    overrides = config.get("shift_overrides", {})
-
-    if not isinstance(overrides, dict):
-        raise ValueError("Shift overrides must be an object.")
-
-    for day, values in overrides.items():
-        validate_date(day)
-        validate_override(values)
-
-    for doctor in config["doctors"]:
-        periods = doctor.get("availability_periods", [])
-
-        if not isinstance(periods, list):
-            raise ValueError("Availability periods must be a list.")
-
-        for period in periods:
-
-            if not isinstance(period, dict):
-                raise ValueError("Each period must be an object.")
-
-            start = period.get("start")
-            end = period.get("end")
-
-            validate_date(start)
-            validate_date(end)
-
-            if start > end:
-                raise ValueError("Period start must not be after end.")
-
-            allowed = period.get("allowed_shifts")
-
-            if not isinstance(allowed, list):
-                raise ValueError("Allowed shifts must be a list.")
-
-            for kind in allowed:
-                if kind not in ["day", "night"]:
-                    raise ValueError("Invalid shift type in period.")
-
-    pairs = config.get("weekend_only_pairs", [])
-
-    if not isinstance(pairs, list):
-        raise ValueError("Weekend only pairs must be a list.")
-
+def validate_doctors(doctors):
+    require(isinstance(doctors, list) and doctors, "Provide at least one doctor.")
     doctor_ids = set()
-
-    for doctor in config["doctors"]:
+    allowed_keys = {field.name for field in fields(Doctor)}
+    allowed_keys.remove("doctor_id")
+    allowed_keys.add("id")
+    for doctor in doctors:
+        require(isinstance(doctor, dict), "Each doctor must be an object.")
+        unknown_fields = set(doctor) - allowed_keys
+        require(not unknown_fields, f"Unknown doctor fields: {sorted(unknown_fields)}")
+        validate_integer(doctor.get("id"), "Doctor ID", 1)
+        require(doctor["id"] not in doctor_ids, f"Duplicate ID: {doctor['id']}")
         doctor_ids.add(doctor["id"])
+        validate_text_list([doctor.get("name")], "doctor name")
 
-    for pair in pairs:
+    # All IDs must be known before checking references to colleagues.
+    for doctor in doctors:
+        validate_availability(doctor)
+        validate_work_limits(doctor)
+        validate_colleagues(doctor, doctor_ids)
+        validate_text_list(doctor.get("qualifications", []), "qualifications")
+    return doctor_ids
 
-        if not isinstance(pair, list) or len(pair) != 2:
-            raise ValueError("Each pair must contain two doctor IDs.")
 
+def validate_availability(doctor):
+    for key in ("available_dates", "unavailable_dates"):
+        validate_text_list(doctor.get(key, []), key)
+        for day in doctor.get(key, []):
+            validate_date(day)
+    unavailable_weekdays = doctor.get("unavailable_weekdays", [])
+    require(isinstance(unavailable_weekdays, list), "unavailable_weekdays must be a list.")
+    for weekday in unavailable_weekdays:
+        validate_integer(weekday, "Weekday")
+        require(weekday <= 6, "Weekdays range from 0 to 6.")
+    for key in ("allowed_shifts", "preferred_shifts"):
+        validate_text_list(doctor.get(key, []), key, SHIFT_TYPES)
+    availability_periods = doctor.get("availability_periods", [])
+    require(isinstance(availability_periods, list), "availability_periods must be a list.")
+    for period in availability_periods:
+        require(isinstance(period, dict), "Each availability period must be an object.")
+        validate_date(period.get("start"))
+        validate_date(period.get("end"))
+        require(period["start"] <= period["end"], "Period start must not be after end.")
+        validate_text_list(period.get("allowed_shifts"), "allowed_shifts", SHIFT_TYPES)
+
+
+def validate_work_limits(doctor):
+    for key in ("min_shifts", "max_shifts", "min_weekly_shifts", "max_weekly_shifts",
+                "min_weekly_day_shifts", "min_weekly_night_shifts"):
+        if key in doctor:
+            validate_integer(doctor[key], key)
+    for key in ("shifts", "weekly_shifts"):
+        minimum = doctor.get("min_" + key, 0)
+        maximum = doctor.get("max_" + key)
+        if maximum is not None:
+            require(minimum <= maximum, f"Minimum exceeds maximum for {key}.")
+    validate_integer(doctor.get("max_consecutive_days", 1), "max_consecutive_days", 1)
+    for key in ("rest_after_night", "consecutive_nights_allowed"):
+        require(type(doctor.get(key, False)) is bool, f"{key} must be true or false.")
+
+
+def validate_colleagues(doctor, doctor_ids):
+    for key in ("must_work_with", "cannot_work_with"):
+        require(isinstance(doctor.get(key, []), list), f"{key} must be a list.")
+        for colleague_id in doctor.get(key, []):
+            validate_integer(colleague_id, key, 1)
+            valid_colleague = colleague_id in doctor_ids and colleague_id != doctor["id"]
+            require(valid_colleague, f"Invalid doctor ID in {key}: {colleague_id}")
+
+
+def validate_staffing(counts):
+    require(isinstance(counts, dict), "Staffing must be an object.")
+    for shift_type, count in counts.items():
+        require(shift_type in SHIFT_TYPES, f"Unknown shift type: {shift_type}")
+        validate_integer(count, shift_type)
+
+
+def validate_config(config):
+    require(isinstance(config, dict), "Configuration must be an object.")
+    required_fields = {"hospital_name", "start_date", "days", "doctors", "shifts"}
+    optional_fields = {
+        "processes", "mode", "limit", "timeout", "weekend_only_pairs",
+        "weekend_shifts", "required_qualifications", "shift_overrides",
+    }
+    missing_fields = required_fields - set(config)
+    unknown_fields = set(config) - required_fields - optional_fields
+    require(not missing_fields, f"Missing fields: {sorted(missing_fields)}")
+    require(not unknown_fields, f"Unknown fields: {sorted(unknown_fields)}")
+    validate_text_list([config["hospital_name"]], "hospital_name")
+    validate_date(config["start_date"])
+    validate_integer(config["days"], "days", 1)
+    start_date = date.fromisoformat(config["start_date"])
+    require(config["days"] <= (date.max - start_date).days + 1, "Planning period exceeds year 9999.")
+    validate_integer(config.get("processes", 2), "processes", 1)
+    mode = config.get("mode", "ALL")
+    require(mode in ("ALL", "LIMIT", "TIMEOUT"), "Use ALL, LIMIT or TIMEOUT.")
+    for key in ("limit", "timeout"):
+        if key in config or mode == key.upper():
+            validate_integer(config.get(key), key, 1)
+
+    validate_staffing(config["shifts"])
+    require(set(config["shifts"]) == set(SHIFT_TYPES), "Provide day and night staffing.")
+    validate_staffing(config.get("weekend_shifts", {}))
+    staffing_by_date = config.get("shift_overrides", {})
+    require(isinstance(staffing_by_date, dict), "shift_overrides must be an object.")
+    for day, counts in staffing_by_date.items():
+        validate_date(day)
+        validate_staffing(counts)
+    qualifications_by_type = config.get("required_qualifications", {})
+    require(isinstance(qualifications_by_type, dict), "required_qualifications must be an object.")
+    for shift_type, values in qualifications_by_type.items():
+        require(shift_type in SHIFT_TYPES, f"Unknown shift type: {shift_type}")
+        validate_text_list(values, shift_type)
+    doctor_ids = validate_doctors(config["doctors"])
+    weekend_pairs = config.get("weekend_only_pairs", [])
+    require(isinstance(weekend_pairs, list), "weekend_only_pairs must be a list.")
+    for pair in weekend_pairs:
+        require(isinstance(pair, list) and len(pair) == 2, "A pair needs two IDs.")
         for doctor_id in pair:
-            if type(doctor_id) is not int or doctor_id not in doctor_ids:
-                raise ValueError("Invalid doctor ID in weekend pair.")
-
-        if pair[0] == pair[1]:
-            raise ValueError("A pair must contain two different doctors.")
+            validate_integer(doctor_id, "Pair ID", 1)
+            require(doctor_id in doctor_ids, f"Unknown doctor ID: {doctor_id}")
+        require(pair[0] != pair[1], "A pair needs two different doctors.")
