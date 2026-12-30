@@ -6,28 +6,28 @@
   "processes": 4,
   "doctors": [
     {
-      "id": 1,
+      "doctor_id": 1,
       "name": "Adam",
       "unavailable_dates": [
         "2027-02-05"
       ]
     },
     {
-      "id": 2,
+      "doctor_id": 2,
       "name": "Barbora",
       "unavailable_dates": [
         "2027-02-05"
       ]
     },
     {
-      "id": 3,
+      "doctor_id": 3,
       "name": "Cyril",
       "unavailable_dates": [
         "2027-02-05"
       ]
     },
     {
-      "id": 4,
+      "doctor_id": 4,
       "name": "David",
       "availability_periods": [
         {
@@ -38,11 +38,11 @@
       ]
     },
     {
-      "id": 5,
+      "doctor_id": 5,
       "name": "Eva"
     },
     {
-      "id": 6,
+      "doctor_id": 6,
       "name": "Filip"
     }
   ],
