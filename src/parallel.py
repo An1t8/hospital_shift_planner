@@ -1,3 +1,5 @@
+"""Coordinate worker processes and save schedules to CSV files."""
+
 import csv
 import logging
 import multiprocessing
@@ -17,6 +19,11 @@ RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "results"
 
 
 def current_time():
+    """
+    Read a monotonic clock shared across worker processes.
+
+    :return: Time in seconds for measuring elapsed time.
+    """
     # On macOS Python 3.9, monotonic() starts at a different zero in each process.
     if hasattr(time, "CLOCK_MONOTONIC"):
         return time.clock_gettime(time.CLOCK_MONOTONIC)
@@ -24,7 +31,14 @@ def current_time():
 
 
 class SearchControl:
+    """Share search limits, worker counters and pause or stop signals."""
     def __init__(self, config, worker_count):
+        """
+        Set up shared state for one run.
+
+        :param config: Search mode and optional result or time limit.
+        :param worker_count: Number of workers to track.
+        """
         self.mode = config.get("mode", "ALL")
         self.start_time = current_time()
         self.deadline = self.start_time + config["timeout"] if self.mode == "TIMEOUT" else None
@@ -40,6 +54,12 @@ class SearchControl:
         self.finish_times = PROCESS_CONTEXT.RawArray("d", worker_count)
 
     def should_stop(self, worker_index):
+        """
+        Wait through a pause while checking for a stop request or timeout.
+
+        :param worker_index: Zero-based index of the worker at this checkpoint.
+        :return: True if the worker must end its search.
+        """
         while not self.stop.is_set():
             if self.deadline is not None and current_time() >= self.deadline:
                 self.timed_out.set()
@@ -57,6 +77,11 @@ class SearchControl:
         return True
 
     def reserve_result(self):
+        """
+        Reserve a result under a lock when workers share a limit.
+
+        :return: True if this worker may save the schedule.
+        """
         if self.limit is None:
             return True
         with self.reserved_results.get_lock():
@@ -69,6 +94,12 @@ class SearchControl:
 
 
 def schedule_to_csv_row(schedule):
+    """
+    Format a schedule for CSV export.
+
+    :param schedule: Pairs of shifts and assigned teams.
+    :return: Preference count followed by the doctors on each shift.
+    """
     matched_preferences = 0
     teams_by_shift = []
     for shift, team in schedule:
@@ -82,6 +113,17 @@ def schedule_to_csv_row(schedule):
 
 
 def run_worker(worker_index, doctors, shifts, control, folder):
+    """
+    Search one part of the schedule space and save results to a worker file.
+
+    :param worker_index: Zero-based worker index.
+    :param doctors: Doctors available for planning.
+    :param shifts: Shifts in chronological order.
+    :param control: Shared counters, limits and signals.
+    :param folder: Output directory for this run.
+    :raises OSError: If a log or result file cannot be written.
+    :raises csv.Error: If a schedule cannot be written as a CSV row.
+    """
     try:
         setup_logging(f"worker_{worker_index + 1}")
         logging.info("Run %s, branch %s of %s", folder.name, worker_index + 1, len(control.counts))
@@ -118,7 +160,16 @@ def run_worker(worker_index, doctors, shifts, control, folder):
 
 
 class Calculation:
+    """Manage a hospital configuration and its current search."""
     def __init__(self, config, doctors, shifts, output=RESULTS_DIRECTORY):
+        """
+        Prepare a calculation without starting any processes.
+
+        :param config: Validated hospital settings.
+        :param doctors: Doctors included in the search.
+        :param shifts: Shifts to fill in chronological order.
+        :param output: Parent directory for result folders.
+        """
         self.config = config
         self.doctors = doctors
         self.shifts = shifts
@@ -130,10 +181,19 @@ class Calculation:
         self.cancelled = False
 
     def is_running(self):
+        """
+        Check whether any worker is still alive.
+
+        :return: True if at least one worker is running or paused.
+        """
         return any(process.is_alive() for process in self.processes)
 
     def choose_worker_count(self):
-        """Use at most one worker per team at the first possible choice."""
+        """
+        Limit workers by the requested count, CPU count and first team choice.
+
+        :return: Number of workers to start, with a minimum of one.
+        """
         requested_workers = self.config.get("processes", 2)
         cpu_count = os.cpu_count() or 1
         for shift in self.shifts:
@@ -144,6 +204,12 @@ class Calculation:
         return 1
 
     def start(self):
+        """
+        Check staffing and start workers if the search can proceed.
+
+        :raises OSError: If the output folder or a process cannot be created.
+        :raises RuntimeError: If a worker cannot start.
+        """
         if self.is_running():
             print("Already running. Use RESTART to start over.")
             return
@@ -179,6 +245,7 @@ class Calculation:
         print(f"Calculation started with {worker_count} workers.")
 
     def pause(self):
+        """Ask workers to pause at their next checkpoint."""
         if not self.is_running() or self.control.stop.is_set():
             print("No active calculation.")
             return
@@ -186,6 +253,7 @@ class Calculation:
         print("Pause requested. Use STATUS to confirm.")
 
     def resume(self):
+        """Allow paused workers to continue searching."""
         if not self.is_running() or not self.control.pause.is_set():
             print("No paused calculation.")
             return
@@ -193,6 +261,11 @@ class Calculation:
         print("Calculation resumed.")
 
     def state(self):
+        """
+        Read worker status and the reason a run ended.
+
+        :return: Current state label for the console.
+        """
         control = self.control
         if control is None:
             return "INFEASIBLE" if self.issues else "READY"
@@ -217,6 +290,7 @@ class Calculation:
         return "FINISHED"
 
     def status(self):
+        """Print the search state, elapsed time and per-worker result counts."""
         print(f"State: {self.state()}")
         control = self.control
         if control is None:
@@ -238,6 +312,7 @@ class Calculation:
             )
 
     def stop(self):
+        """Request a stop and terminate workers still active after the grace period."""
         if self.is_running():
             self.cancelled = True
             self.control.stop.set()
@@ -251,5 +326,11 @@ class Calculation:
             logging.info("PID %s exited with code %s", process.pid, process.exitcode)
 
     def restart(self):
+        """
+        Stop the current search and start again with the same settings.
+
+        :raises OSError: If the new run cannot create its folder or processes.
+        :raises RuntimeError: If a worker cannot start.
+        """
         self.stop()
         self.start()
