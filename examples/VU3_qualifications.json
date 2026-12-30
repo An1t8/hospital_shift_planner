@@ -6,14 +6,14 @@
   "processes": 4,
   "doctors": [
     {
-      "id": 1,
+      "doctor_id": 1,
       "name": "Adam",
       "qualifications": [
         "surgery"
       ]
     },
     {
-      "id": 2,
+      "doctor_id": 2,
       "name": "Barbora",
       "qualifications": [
         "surgery"
@@ -23,14 +23,14 @@
       ]
     },
     {
-      "id": 3,
+      "doctor_id": 3,
       "name": "Cyril",
       "qualifications": [
         "surgery"
       ]
     },
     {
-      "id": 4,
+      "doctor_id": 4,
       "name": "David",
       "must_work_with": [
         1,
@@ -38,7 +38,7 @@
       ]
     },
     {
-      "id": 5,
+      "doctor_id": 5,
       "name": "Eva",
       "unavailable_weekdays": [
         1,
@@ -46,7 +46,7 @@
       ]
     },
     {
-      "id": 6,
+      "doctor_id": 6,
       "name": "Filip",
       "unavailable_weekdays": [
         5,
@@ -54,7 +54,7 @@
       ]
     },
     {
-      "id": 7,
+      "doctor_id": 7,
       "name": "Gabriela",
       "qualifications": [
         "surgery",
@@ -63,7 +63,7 @@
       "consecutive_nights_allowed": false
     },
     {
-      "id": 8,
+      "doctor_id": 8,
       "name": "Hana",
       "qualifications": [
         "anaesthesiology"
