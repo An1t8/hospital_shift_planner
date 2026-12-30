@@ -1,0 +1,21 @@
+{
+  "hospital_name": "VO1 Hospital",
+  "start_date": "2027-02-01",
+  "days": 2,
+  "mode": "ALL",
+  "processes": 4,
+  "doctors": [
+    {
+      "id": 1,
+      "name": "Adam"
+    },
+    {
+      "id": 2,
+      "name": "Barbora"
+    }
+  ],
+  "shifts": {
+    "day": 1,
+    "night": 1
+  }
+}

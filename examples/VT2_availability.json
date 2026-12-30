@@ -1,0 +1,51 @@
+{
+  "hospital_name": "VT2 Hospital",
+  "start_date": "2027-02-01",
+  "days": 7,
+  "mode": "ALL",
+  "processes": 4,
+  "doctors": [
+    {
+      "id": 1,
+      "name": "Adam",
+      "rest_after_night": true,
+      "unavailable_weekdays": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Barbora",
+      "rest_after_night": true,
+      "unavailable_weekdays": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Cyril",
+      "rest_after_night": true,
+      "allowed_shifts": [
+        "night"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "David",
+      "rest_after_night": true,
+      "min_weekly_shifts": 2
+    },
+    {
+      "id": 5,
+      "name": "Eva",
+      "rest_after_night": true,
+      "max_weekly_shifts": 3
+    }
+  ],
+  "shifts": {
+    "day": 1,
+    "night": 1
+  }
+}
