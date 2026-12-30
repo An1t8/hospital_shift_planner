@@ -1,3 +1,5 @@
+"""Handle console commands and display scheduling results."""
+
 import csv
 import logging
 import multiprocessing
@@ -12,6 +14,7 @@ from shift_generator import create_doctors, generate_shifts
 
 
 def show_menu():
+    """Print the available commands and their meanings."""
     print("""
 ===================================
       HOSPITAL SHIFT PLANNER
@@ -21,10 +24,8 @@ STATUS    Show calculation status
 PAUSE     Pause calculation
 RESUME    Resume calculation
 RESTART   Restart calculation
-STOP      Stop and keep saved results
 RESULTS   Show up to 10 schedules
-DIAGNOSE  Check staffing and constraints
-ABSENT ID Check staffing without a doctor
+CRITICAL  Show staffing reserves and shortages
 RELOAD    Reload configuration
 HELP      Show menu
 EXIT      Exit application
@@ -32,11 +33,19 @@ EXIT      Exit application
 
 
 def show_results(calculation):
+    """
+    Show the result count and preview up to ten saved schedules.
+
+    :param calculation: Calculation whose results to display.
+    :raises OSError: If a result file cannot be opened or read.
+    :raises csv.Error: If a CSV row cannot be parsed.
+    :raises StopIteration: If a file ends before the expected row.
+    """
     if calculation.issues:
-        print("No valid schedules. Use DIAGNOSE for details.")
+        print("No valid schedules. Use CRITICAL for details.")
         return
     if calculation.control is None:
-        print("No run yet. Use DIAGNOSE or START.")
+        print("No run yet. Use CRITICAL or START.")
         return
     worker_counts = list(calculation.control.counts)
     print(f"Total schedules found: {sum(worker_counts)}")
@@ -57,27 +66,22 @@ def show_results(calculation):
                     print(shift_label, doctor_names)
 
 
-def check_absence(calculation, doctor_id_text):
-    try:
-        doctor_id = int(doctor_id_text)
-    except ValueError:
-        print("Use ABSENT followed by a doctor ID.")
-        return
-    remaining_doctors = [
-        doctor for doctor in calculation.doctors if doctor.doctor_id != doctor_id
-    ]
-    if len(remaining_doctors) == len(calculation.doctors):
-        print("Unknown doctor ID.")
-        return
-    print(f"Staffing check without doctor {doctor_id} for the whole period:")
-    issues = diagnose(calculation.config, remaining_doctors, calculation.shifts)
+def show_staffing_report(calculation):
+    """
+    Display staffing reserves and conflicts without starting a search.
+    :param calculation: Calculation with the current doctors and shifts.
+    """
+    print("\n--- Staffing report ---")
+    issues = diagnose(calculation.config, calculation.doctors, calculation.shifts, show_report=True)
     for issue in issues:
         print(issue)
-    if not issues:
-        print("No obvious shortage. This check does not guarantee a valid schedule.")
-
 
 def prepare_calculation(path):
+    """
+    Load a configuration and prepare the search without starting workers.
+    :param path: Path to the JSON configuration file.
+    :return: A calculation, or None if the configuration could not be loaded.
+    """
     try:
         config = load_config(path)
         doctors = create_doctors(config["doctors"])
@@ -100,6 +104,11 @@ def prepare_calculation(path):
 
 
 def main():
+    """
+    Read commands until exit and stop any remaining workers before closing.
+    :raises OSError: If a log or result file cannot be accessed.
+    :raises RuntimeError: If a worker cannot start.
+    """
     setup_logging("main")
     logging.info("Application started")
     path = Path(__file__).resolve().parents[1] / "config" / "hospital.json"
@@ -134,22 +143,10 @@ def main():
                 calculation.resume()
             elif command == "RESTART":
                 calculation.restart()
-            elif command == "STOP":
-                calculation.stop()
-                calculation.status()
             elif command == "RESULTS":
                 show_results(calculation)
-            elif command.partition(" ")[0] == "ABSENT":
-                check_absence(calculation, command.partition(" ")[2])
-            elif command == "DIAGNOSE":
-                issues = diagnose(calculation.config, calculation.doctors, calculation.shifts)
-                if issues:
-                    for issue in issues:
-                        print(issue)
-                elif calculation.state() == "FINISHED" and not sum(calculation.control.counts):
-                    print("No solution. Check combined rules, rest periods and weekly limits.")
-                else:
-                    print("No obvious shortage. Check RESULTS for a valid schedule.")
+            elif command == "CRITICAL":
+                show_staffing_report(calculation)
             else:
                 print("Unknown command. Type HELP.")
     except (KeyboardInterrupt, EOFError):
