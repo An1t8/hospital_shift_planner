@@ -11,7 +11,7 @@ Use Python 3.9 or newer. The app uses only the standard library. Run these comma
 | Task | macOS | Windows 11 |
 | --- | --- | --- |
 | Start the app | `python3 src/main.py` | Double-click `start.bat` or run `py -3 src\main.py` |
-| Load another file | `python3 src/main.py config/practice.json` | `py -3 src\main.py config\practice.json` |
+| Load another file | `python3 src/main.py examples/VO1_simple.json` | `py -3 src\main.py examples\VO1_simple.json` |
 | Run tests | `python3 -m unittest discover -s tests -v` | `py -3 -m unittest discover -s tests -v` |
 
 The app loads [hospital.json](config/hospital.json) and waits for a command. Try `CRITICAL`, then `START`. When `STATUS` shows `FINISHED`, enter `RESULTS`. The default example has **6 schedules**.
@@ -85,7 +85,6 @@ Each doctor can have the following optional settings.
 | Configuration | Expected result |
 | --- | --- |
 | [Simple shifts](examples/VO1_simple.json) | 4 distinct schedules |
-| [Rest after night shifts](config/practice.json) | 32 schedules |
 | [Individual availability](examples/VT2_availability.json) | 4,066,278 schedules in ALL mode, about 457 MB of CSV |
 | [Qualifications and pairs](examples/VU3_qualifications.json) | 10 schedules in LIMIT mode |
 | [Changing availability](examples/O4V_changes.json) | 1 schedule for 28 days |

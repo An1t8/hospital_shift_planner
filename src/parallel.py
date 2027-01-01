@@ -41,9 +41,17 @@ class SearchControl:
         """
         self.mode = config.get("mode", "ALL")
         self.start_time = current_time()
-        self.deadline = self.start_time + config["timeout"] if self.mode == "TIMEOUT" else None
-        self.limit = config["limit"] if self.mode == "LIMIT" else None
-        # Each worker writes only its own counters. The result limit is shared.
+
+        if self.mode == "TIMEOUT":
+            self.deadline = self.start_time + config["timeout"]
+        else:
+            self.deadline = None
+
+        if self.mode == "LIMIT":
+            self.limit = config["limit"]
+        else:
+            self.limit = None
+
         self.reserved_results = PROCESS_CONTEXT.Value("q", 0)
         self.stop = PROCESS_CONTEXT.Event()
         self.pause = PROCESS_CONTEXT.Event()
@@ -79,7 +87,6 @@ class SearchControl:
     def reserve_result(self):
         """
         Reserve a result under a lock when workers share a limit.
-
         :return: True if this worker may save the schedule.
         """
         if self.limit is None:
@@ -96,7 +103,6 @@ class SearchControl:
 def schedule_to_csv_row(schedule):
     """
     Format a schedule for CSV export.
-
     :param schedule: Pairs of shifts and assigned teams.
     :return: Preference count followed by the doctors on each shift.
     """
@@ -130,8 +136,12 @@ def run_worker(worker_index, doctors, shifts, control, folder):
         path = folder / f"worker_{worker_index + 1}.csv"
         with path.open("w", encoding="utf-8-sig", newline="") as file:
             writer = csv.writer(file)
-            shift_labels = [f"{shift.day} {shift.shift_type}" for shift in shifts]
+            shift_labels = []
+            for shift in shifts:
+                shift_labels.append(f"{shift.day} {shift.shift_type}")
+
             writer.writerow(["Preferences met"] + shift_labels)
+
             schedules = generate_schedule(
                 doctors, shifts, worker_index, len(control.counts),
                 lambda: control.should_stop(worker_index),
@@ -182,8 +192,7 @@ class Calculation:
 
     def is_running(self):
         """
-        Check whether any worker is still alive.
-
+        Check whether any worker is still alive
         :return: True if at least one worker is running or paused.
         """
         return any(process.is_alive() for process in self.processes)
@@ -191,13 +200,19 @@ class Calculation:
     def choose_worker_count(self):
         """
         Limit workers by the requested count, CPU count and first team choice.
-
         :return: Number of workers to start, with a minimum of one.
         """
         requested_workers = self.config.get("processes", 2)
-        cpu_count = os.cpu_count() or 1
+        cpu_count = os.cpu_count()
+        if not cpu_count:
+            cpu_count = 1
+
         for shift in self.shifts:
-            available_count = sum(is_available(doctor, shift) for doctor in self.doctors)
+            available_count = 0
+            for doctor in self.doctors:
+                if is_available(doctor, shift):
+                    available_count += 1
+
             if available_count > shift.required_doctors:
                 possible_teams = count_combinations(available_count, shift.required_doctors)
                 return min(requested_workers, cpu_count, possible_teams)
@@ -206,7 +221,6 @@ class Calculation:
     def start(self):
         """
         Check staffing and start workers if the search can proceed.
-
         :raises OSError: If the output folder or a process cannot be created.
         :raises RuntimeError: If a worker cannot start.
         """
@@ -230,11 +244,10 @@ class Calculation:
         logging.info("Run %s, workers=%s, mode=%s", run_id, worker_count, self.control.mode)
         try:
             for worker_index in range(worker_count):
-                process = (PROCESS_CONTEXT.
-                Process(
+                process = PROCESS_CONTEXT.Process(
                     target=run_worker,
                     args=(worker_index, self.doctors, self.shifts, self.control, self.folder),
-                ))
+                )
                 process.start()
                 self.processes.append(process)
                 logging.info("Worker %s PID %s", worker_index + 1, process.pid)
@@ -263,25 +276,33 @@ class Calculation:
     def state(self):
         """
         Read worker status and the reason a run ended.
-
         :return: Current state label for the console.
         """
         control = self.control
         if control is None:
-            return "INFEASIBLE" if self.issues else "READY"
-        worker_failed = any(process.exitcode not in (0, None) for process in self.processes)
-        if control.failed.is_set() or worker_failed:
+            if self.issues:
+                return "INFEASIBLE"
+            return "READY"
+
+        for process in self.processes:
+            if process.exitcode not in (0, None):
+                return "ERROR"
+        if control.failed.is_set():
             return "ERROR"
-        running_workers = [
-            worker_index for worker_index, process in enumerate(self.processes)
-            if process.is_alive()
-        ]
+
+        running_workers = []
+        for worker_index, process in enumerate(self.processes):
+            if process.is_alive():
+                running_workers.append(worker_index)
+
         if running_workers:
             if control.stop.is_set():
                 return "STOPPING"
             if control.pause.is_set():
-                all_paused = all(control.paused[worker_index] for worker_index in running_workers)
-                return "PAUSED" if all_paused else "PAUSING"
+                for worker_index in running_workers:
+                    if not control.paused[worker_index]:
+                        return "PAUSING"
+                return "PAUSED"
             return "RUNNING"
         if self.cancelled:
             return "STOPPED"
@@ -295,7 +316,12 @@ class Calculation:
         control = self.control
         if control is None:
             return
-        end_time = current_time() if self.is_running() else max(control.finish_times)
+
+        if self.is_running():
+            end_time = current_time()
+        else:
+            end_time = max(control.finish_times)
+
         elapsed_seconds = max(0, end_time - control.start_time)
         worker_counts = list(control.counts)
         total_schedules = sum(worker_counts)
@@ -303,9 +329,15 @@ class Calculation:
 
         for worker_index, process in enumerate(self.processes):
             if process.is_alive():
-                worker_state = "PAUSED" if control.paused[worker_index] else "RUNNING"
+                if control.paused[worker_index]:
+                    worker_state = "PAUSED"
+                else:
+                    worker_state = "RUNNING"
+            elif process.exitcode == 0:
+                worker_state = "FINISHED"
             else:
-                worker_state = "FINISHED" if process.exitcode == 0 else "ERROR"
+                worker_state = "ERROR"
+
             print(
                 f"Worker {worker_index + 1} | PID: {process.pid} | "
                 f"{worker_state} | Results: {worker_counts[worker_index]}"

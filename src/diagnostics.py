@@ -1,7 +1,6 @@
 """Check staffing and optionally show the reserve for each shift."""
 
 from datetime import date
-
 from models import Doctor, Shift
 from rules import is_available, team_meets_requirements
 
